@@ -1,4 +1,4 @@
-# Interview Notes (steps 0 to 5, pattern refactor, admin screens)
+# Interview Notes (steps 0 to 5, pattern refactor, admin screens, Postgres)
 
 Format for every step: **concept → likely question → honest critique of the code**. In the interview you will see working but flawed code, so the critique is the main exercise.
 
@@ -133,10 +133,18 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 - **Inline two-step delete instead of `window.confirm`:** the native dialog blocks the page, can't be styled, is worse for assistive tech and freezes automated browsers.
 - **Flaws:** no optimistic updates or concurrency control (two admins editing the same template: last write wins, so a `version` column with optimistic locking would be the fix); lists are not paginated; the form has no unsaved-changes warning; none of this UI has automated tests.
 
+## 18. Moving from H2 to PostgreSQL (what a real database shows)
+- **Same migrations, two engines:** V1 to V3 ran unchanged on Postgres and Hibernate's `validate` passed, which is the payoff of writing standard SQL. But passing on H2 never proved it; only the real engine does. "H2 in PostgreSQL mode" is an approximation (types, locking, extensions, error codes can differ).
+- **Engine-specific migrations in a separate folder** (`db/migration-postgres`): pgvector (`CREATE EXTENSION vector`) cannot run on H2. Flyway version numbers are global across `locations`, so numbers must never be reused; an unused number on one engine is fine. Trade-off: vector features can only be tested against a real Postgres (Testcontainers is the usual answer).
+- **Profiles:** `application-postgres.yml` overrides the base config only when the profile is active, so tests and the default run keep using H2.
+- **Persistence changes assumptions:** a generated password that is "shown once at startup" is fine on an in-memory DB and a trap on a persistent one (second start prints nothing). Duplicate-email 409s now survive restarts. Seed data in a persistent DB is applied once, never re-applied.
+- **Operational:** dev credentials as defaults in `docker-compose.yml` are acceptable for localhost only (bound to `127.0.0.1`), never for anything shared. Named volumes keep data across `down`; `down -v` deletes it.
+- **Why pgvector instead of a dedicated vector DB:** one database to run, back up and secure, SQL joins between embeddings and relational data, transactions. A dedicated store wins at very large scale or with specialised indexes.
+
 ## Coming next
-1. Observer with `ApplicationEventPublisher` ("user registered")
-2. Move to Supabase Postgres: transactions, indexes, connection pooling, and why H2 can hide Postgres differences
-3. Frontend tests (Vitest + Testing Library), refresh tokens and login rate limiting
-4. Optimistic locking (`@Version`) for the admin editors
-5. Parameter Object for `HealthMetricsService.calculate`, value objects for height and weight
-6. Concurrency: virtual threads, `CompletableFuture`
+1. Health documents: upload, text extraction, facts with a confirmation step, consent and delete-everything
+2. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests
+3. Rules engine: tag exercises by body area and remove unsafe ones before the LLM sees anything
+4. RAG over guideline documents with pgvector (chunking, embeddings, retrieval)
+5. Frontend tests (Vitest + Testing Library), optimistic locking for admin editors, refresh tokens, login rate limiting
+6. Observer with `ApplicationEventPublisher`, Parameter Object for `HealthMetricsService.calculate`

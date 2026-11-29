@@ -1,0 +1,27 @@
+# Local PostgreSQL with the pgvector extension (needed later for RAG embeddings).
+#   docker-compose up -d        start (data is kept in the named volume below)
+#   docker-compose down         stop (data kept)
+#   docker-compose down -v      stop AND delete all data
+#
+# The password is a LOCAL DEV value. Override it with WELLNESS_DB_PASSWORD; never reuse it anywhere real.
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: wellness-db
+    environment:
+      POSTGRES_DB: wellness
+      POSTGRES_USER: wellness
+      POSTGRES_PASSWORD: ${WELLNESS_DB_PASSWORD:-wellness_dev}
+    ports:
+      # 127.0.0.1 only: not reachable from other machines on the network. Host port 5433 avoids clashing with a local Postgres on 5432.
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - wellness-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wellness -d wellness"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  wellness-pgdata:

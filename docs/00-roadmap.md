@@ -10,7 +10,7 @@ Each step = **build one piece** + **study one concept** + **leave one interview 
 | 3 | Recommendation engine (workout + meal plan from preferences) | Strategy, Replace Conditional with Polymorphism | Done with Strategy. A Factory was not needed: Spring injects the ordered list |
 | 4 | Admin CRUD for templates (workouts/meals) | Template Method, Builder, OCP | Backend done. Template Method (`AdminPlanService`) and Builder (`AppUser.Builder`, test builder) applied in a refactor |
 | 5 | Frontend (Vite + React + TS) | API contract, error handling | User flow and admin screens (catalogs, workout templates, meal plans) done. No frontend tests |
-| 6 | Move to Supabase (Postgres) | Transactions, N+1, indexes | Not started |
+| 6 | Move to Supabase (Postgres) | Transactions, N+1, indexes | Postgres 17 + pgvector runs locally in Docker (Colima) with a `postgres` profile and persistent data. Supabase is optional and not used yet |
 
 Running instructions and the endpoint list are in `05-api-and-running.md`.
 
@@ -36,3 +36,7 @@ For this app, starting with a single service organized in domain packages (`user
 - **Diet is a hard constraint, location is soft**: a vegan never receives a fallback to another diet, while a missing location falls back to another place and says so.
 - **Meal calories are base weights**: stored values describe proportions of a ~2000 kcal day and the API scales them to each user's target.
 - **Never edit an applied migration**: extra seed data went into `V3__more_seed.sql`.
+
+## Next phase: health documents + RAG (planned, not built)
+Design agreed on 2026-11-29: personal health facts (injuries, blood pressure) are read **in full** from the database and never retrieved by similarity; only general guidance (exercise and nutrition manuals) goes through RAG (pgvector). Code rules remove unsafe exercises, the LLM only writes the answer, and a validator checks it. The user confirms extracted facts before they affect a plan; consent and delete-everything are required.
+Build order: 1) Postgres + pgvector (done) 2) document upload and text extraction 3) health facts with a confirmation screen 4) LLM recommendation (Gemini behind an `LlmClient` interface, key in `GEMINI_API_KEY`) 5) RAG over guideline documents. Use an invented check-up while learning.

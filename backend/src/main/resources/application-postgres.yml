@@ -1,0 +1,11 @@
+# Activated with: SPRING_PROFILES_ACTIVE=postgres   (or  mvn spring-boot:run -Dspring-boot.run.profiles=postgres)
+# Needs the database from docker-compose.yml. Values below override application.yml (H2 stays the default profile).
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/wellness
+    username: ${WELLNESS_DB_USER:wellness}
+    password: ${WELLNESS_DB_PASSWORD:wellness_dev}
+  flyway:
+    # Shared migrations (run on H2 and Postgres) + migrations that only make sense on Postgres (extensions such as pgvector).
+    # Version numbers are global across both folders: never reuse a number.
+    locations: classpath:db/migration,classpath:db/migration-postgres

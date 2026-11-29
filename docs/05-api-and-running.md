@@ -13,13 +13,37 @@ npm install
 npm run dev                                                      # http://localhost:5173
 npm run build && npm run lint                                    # type-check, bundle, lint
 ```
-The database is **in-memory H2**: every backend restart wipes users and preferences, and Flyway rebuilds the schema and seed data.
+By default the database is **in-memory H2**: every backend restart wipes users and preferences, and Flyway rebuilds the schema and seed data. The 38 tests always use H2.
+
+## Run on PostgreSQL (persistent data, pgvector)
+```bash
+# One-time setup on this Mac (no Docker Desktop): Colima is a small VM that runs the Docker engine
+brew install colima docker docker-compose
+colima start --cpu 2 --memory 2 --disk 20        # later: colima stop / colima start
+
+# Database: PostgreSQL 17 + pgvector, localhost:5433, data kept in a Docker volume
+docker-compose up -d                              # from the project root
+docker-compose down                               # stop, data kept
+docker-compose down -v                            # stop AND delete all data
+
+# Backend on Postgres (the "postgres" profile)
+cd backend
+JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+```
+Use the standalone `docker-compose` command (the `docker compose` plugin form needs an edit to `~/.docker/config.json`).
+
+Things that behave differently once the data persists:
+- **Users survive restarts**, so registering the same email again returns 409 until you run `docker-compose down -v`.
+- **The generated admin password is shown only once**, on the first start (the seeded hash is replaced then). Later restarts print nothing. To get a stable password set `WELLNESS_ADMIN_PASSWORD`; the app re-applies it at every start.
+- **Migration numbers are shared**: `db/migration` runs on H2 and Postgres, `db/migration-postgres` only on Postgres (V4 creates the `vector` extension). Never reuse a version number across the two folders.
+- Dev database credentials (`wellness` / `wellness_dev`) are local-only defaults; override with `WELLNESS_DB_USER` and `WELLNESS_DB_PASSWORD`.
 
 ## Configuration (environment variables)
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `WELLNESS_JWT_SECRET` | random key per start | HS256 signing key, at least 32 characters. With the default, tokens stop working when the app restarts. |
 | `WELLNESS_ADMIN_PASSWORD` | random, logged once at startup | Password of the seeded `admin@wellness.local`. Setting it also resets the password on every start. |
+| `WELLNESS_DB_USER`, `WELLNESS_DB_PASSWORD` | `wellness`, `wellness_dev` | Postgres login (profile `postgres` and `docker-compose.yml`). |
 | `WELLNESS_CORS_ORIGINS` | `http://localhost:5173` | Browser origins allowed to call the API. |
 | `VITE_API_URL` (frontend) | `http://localhost:8080` | Where the frontend sends requests. |
 
