@@ -58,7 +58,7 @@ class GeminiClientTest {
     }
 
     private GeminiClient client(Duration timeout) {
-        return new GeminiClient(new LlmProperties.Gemini(SECRET_KEY, "test-model", "http://localhost:" + server.getAddress().getPort(), timeout));
+        return new GeminiClient(new LlmProperties.Gemini(SECRET_KEY, "test-model", "http://localhost:" + server.getAddress().getPort(), timeout, null, null));
     }
 
     private GeminiClient client() {
@@ -75,6 +75,28 @@ class GeminiClientTest {
         assertThat(keyHeader.get()).isEqualTo(SECRET_KEY);
         assertThat(body.get()).contains("\"systemInstruction\"", "Follow the rules.", "PLAN DATA: three days", "\"role\":\"user\"",
                 "\"temperature\"", "\"maxOutputTokens\"");
+    }
+
+    @Test
+    void theOutputLimitIsConfigurableAndTheThinkingSettingIsSentOnlyWhenAsked() throws Exception {
+        // default: a generous limit (hidden thinking counts against it) and NO thinkingConfig field at all
+        client().generate(new LlmRequest("sys", "data"));
+        assertThat(body.get()).contains("\"maxOutputTokens\":4096").doesNotContain("thinkingConfig");
+
+        var custom = new GeminiClient(new LlmProperties.Gemini(SECRET_KEY, "test-model",
+                "http://localhost:" + server.getAddress().getPort(), Duration.ofSeconds(3), 8000, 0));
+        custom.generate(new LlmRequest("sys", "data"));
+        assertThat(body.get()).contains("\"maxOutputTokens\":8000", "\"thinkingConfig\"", "\"thinkingBudget\":0");
+    }
+
+    @Test
+    void aTruncatedAnswerExplainsHowToFixTheLimit() {
+        response = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"cut in the mid\"}]},\"finishReason\":\"MAX_TOKENS\"}]}";
+
+        assertThatThrownBy(() -> client().generate(new LlmRequest("sys", "data")))
+                .isInstanceOf(LlmException.class)
+                .hasMessageContaining("MAX_TOKENS").hasMessageContaining("max-output-tokens")
+                .hasMessageNotContaining("cut in the mid"); // the partial text is never shown or logged
     }
 
     @Test
@@ -123,12 +145,14 @@ class GeminiClientTest {
 
     @Test
     void thePropertiesNeverPrintTheKey() {
-        var gemini = new LlmProperties.Gemini(SECRET_KEY, null, null, null);
+        var gemini = new LlmProperties.Gemini(SECRET_KEY, null, null, null, null, null);
 
         assertThat(gemini.toString()).doesNotContain(SECRET_KEY).contains("apiKey=***");
-        assertThat(new LlmProperties.Gemini(null, null, null, null).toString()).contains("(not set)");
+        assertThat(new LlmProperties.Gemini(null, null, null, null, null, null).toString()).contains("(not set)");
         assertThat(gemini.model()).isEqualTo("gemini-2.5-flash"); // sensible defaults
         assertThat(gemini.timeout()).isEqualTo(Duration.ofSeconds(20));
+        assertThat(gemini.maxOutputTokens()).isEqualTo(4096);
+        assertThat(gemini.thinkingBudget()).isNull();
         assertThat(gemini.configured()).isTrue();
     }
 

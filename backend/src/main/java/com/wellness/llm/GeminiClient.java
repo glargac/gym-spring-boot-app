@@ -1,6 +1,7 @@
 package com.wellness.llm;
 
 import java.net.http.HttpClient;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.MediaType;
@@ -22,15 +23,17 @@ import tools.jackson.databind.JsonNode;
  */
 public class GeminiClient implements LlmClient {
 
-    private static final int MAX_OUTPUT_TOKENS = 1024;
-
     private final RestClient http;
     private final String model;
+    private final int maxOutputTokens;
+    private final Integer thinkingBudget;
 
     public GeminiClient(LlmProperties.Gemini config) {
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(config.timeout()).build());
         factory.setReadTimeout(config.timeout());
         this.model = config.model();
+        this.maxOutputTokens = config.maxOutputTokens();
+        this.thinkingBudget = config.thinkingBudget();
         this.http = RestClient.builder()
                 .baseUrl(config.baseUrl())
                 .defaultHeader("x-goog-api-key", config.apiKey())
@@ -40,11 +43,17 @@ public class GeminiClient implements LlmClient {
 
     @Override
     public String generate(LlmRequest request) throws LlmException {
+        // low temperature: we want a faithful, steady description of the plan, not creativity
+        Map<String, Object> generation = new LinkedHashMap<>();
+        generation.put("temperature", 0.3);
+        generation.put("maxOutputTokens", maxOutputTokens);
+        if (thinkingBudget != null) { // opt-in: a model that does not know this setting would answer 400
+            generation.put("thinkingConfig", Map.of("thinkingBudget", thinkingBudget));
+        }
         Map<String, Object> body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", request.systemInstruction()))),
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", request.userPrompt())))),
-                // low temperature: we want a faithful, steady description of the plan, not creativity
-                "generationConfig", Map.of("temperature", 0.3, "maxOutputTokens", MAX_OUTPUT_TOKENS));
+                "generationConfig", generation);
 
         JsonNode root;
         try {
@@ -76,7 +85,9 @@ public class GeminiClient implements LlmClient {
         String finishReason = candidate.path("finishReason").asString("");
         if (!finishReason.isEmpty() && !finishReason.equals("STOP")) {
             // SAFETY, RECITATION, MAX_TOKENS...: the text may be missing or cut in the middle of a sentence
-            throw new LlmException("The AI service did not finish the answer (" + finishReason + ")");
+            String hint = finishReason.equals("MAX_TOKENS")
+                    ? ". Raise app.llm.gemini.max-output-tokens (hidden thinking counts against it) or set thinking-budget" : "";
+            throw new LlmException("The AI service did not finish the answer (" + finishReason + ")" + hint);
         }
         String text = candidate.path("content").path("parts").path(0).path("text").asString("").strip();
         if (text.isEmpty()) {

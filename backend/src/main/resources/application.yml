@@ -41,6 +41,9 @@ app:
       # Check the provider's current model list if this one is ever retired.
       model: ${GEMINI_MODEL:gemini-2.5-flash}
       timeout: 20s
+      # Longest answer INCLUDING the model's hidden thinking. Too low = answers cut off (MAX_TOKENS) and the app falls back.
+      max-output-tokens: 4096
+      # thinking-budget: 0       # optional cap on hidden thinking (only for models that accept it); leave unset by default
 
 ---
 # Optional, git-ignored file for secrets and personal settings. Copy backend/config/secrets.example.yml to

@@ -123,6 +123,18 @@ Use the part after `models/` as `model:`. If the model name is wrong the explana
 
 How the settings are found, from strongest to weakest: `backend/config/secrets.yml`, then the `GEMINI_API_KEY` / `GEMINI_MODEL` environment variables, then the defaults in `application.yml` (no key, `gemini-2.5-flash`). The same file can also hold `app.admin.initial-password` and `app.jwt.secret` (see the template). Without the file the app starts normally and AI is off.
 
+**If the card shows "Standard summary", read the backend log line `AI explanation failed: ...`** (it never contains the key or any plan text):
+
+| Log line says | Meaning | What to do |
+|---|---|---|
+| `did not finish the answer (MAX_TOKENS)` | the answer hit the length limit; hidden thinking counts against it | raise `max-output-tokens` (default 4096) in `secrets.yml`, or set `thinking-budget: 0` if your model accepts it |
+| `HTTP status 404` | no such model for your key | fix `model:` using the ListModels command above |
+| `HTTP status 400`, `401` or `403` | key rejected, or a setting your model does not accept (for example `thinking-budget`) | create a new key; remove the optional settings |
+| `HTTP status 429` | quota or rate limit at the provider | wait or check your plan |
+| `could not be reached or took too long` | network problem or a slow model | raise `timeout` (default 20s) |
+| `did not finish the answer (SAFETY)` | the provider's own safety filter blocked it | try again; the standard summary is the fallback |
+| `The AI answer did not pass our safety checks` (card note) | the model broke a rule (named a removed exercise, added a link...) | nothing to fix; the standard summary is shown on purpose |
+
 **Safety of the file:** it is in `.gitignore` (check with `git check-ignore -v backend/config/secrets.yml`), the key is never printed in logs, and `mvn test` never reads it (tests run under the `test` profile, and `SecretsFileGuardTest` fails if that ever changes). Never paste a real key in a chat or a commit; if one is exposed, delete it in Google AI Studio and create a new one.
 
 What is sent to the provider: the plan's names, its kept exercises and meals, the calorie target, and the names of the body areas where exercises were adjusted. Never sent: name, email, id, documents, measurements, fact wording, removed exercise names.
