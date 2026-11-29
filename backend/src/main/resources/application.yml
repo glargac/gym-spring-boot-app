@@ -35,8 +35,21 @@ app:
     allowed-origins: ${WELLNESS_CORS_ORIGINS:http://localhost:5173}
   llm:
     gemini:
-      # The key comes ONLY from the environment. Empty = no AI: the explanation falls back to a template.
+      # The key comes from backend/config/secrets.yml (preferred) or the GEMINI_API_KEY variable. Never write it in THIS file.
+      # Empty = no AI: the explanation falls back to a template.
       api-key: ${GEMINI_API_KEY:}
       # Check the provider's current model list if this one is ever retired.
       model: ${GEMINI_MODEL:gemini-2.5-flash}
       timeout: 20s
+
+---
+# Optional, git-ignored file for secrets and personal settings. Copy backend/config/secrets.example.yml to
+# backend/config/secrets.yml. "optional:" = the app starts fine without it, and its values OVERRIDE the ones above.
+# Both paths so it is found whether the app is started from backend/ or from the project root.
+# NOT loaded under the "test" profile (the build runs tests with it): a developer's real API key must never be used,
+# or billed, by an automated test run. SecretsFileGuardTest fails if that protection is ever lost.
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: optional:file:./config/secrets.yml,optional:file:./backend/config/secrets.yml

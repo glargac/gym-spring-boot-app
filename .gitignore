@@ -5,3 +5,6 @@ target/
 .vscode/
 .env
 *.log
+# local secrets (API keys, passwords): never commit
+backend/config/secrets.yml
+**/secrets.yml

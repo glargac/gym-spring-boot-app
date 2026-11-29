@@ -84,6 +84,10 @@
           <environmentVariables>
             <GEMINI_API_KEY></GEMINI_API_KEY>
           </environmentVariables>
+          <!-- ...and run with the "test" profile, under which application.yml does not import backend/config/secrets.yml. -->
+          <systemPropertyVariables>
+            <spring.profiles.active>test</spring.profiles.active>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
     </plugins>

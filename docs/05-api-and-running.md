@@ -44,7 +44,7 @@ Things that behave differently once the data persists:
 | `WELLNESS_JWT_SECRET` | random key per start | HS256 signing key, at least 32 characters. With the default, tokens stop working when the app restarts. |
 | `WELLNESS_ADMIN_PASSWORD` | random, logged once at startup | Password of the seeded `admin@wellness.local`. Setting it also resets the password on every start. |
 | `WELLNESS_DB_USER`, `WELLNESS_DB_PASSWORD` | `wellness`, `wellness_dev` | Postgres login (profile `postgres` and `docker-compose.yml`). |
-| `GEMINI_API_KEY` | not set | Enables the AI explanation. Without it the app works and falls back to a summary written by code. Never put it in a file in the repo. |
+| `GEMINI_API_KEY` | not set | Alternative to the key in `backend/config/secrets.yml` (the file wins if both exist). Without any key the app works and falls back to a summary written by code. |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Which Gemini model to call. Override it if the default is ever retired. |
 | `WELLNESS_CORS_ORIGINS` | `http://localhost:5173` | Browser origins allowed to call the API. |
 | `VITE_API_URL` (frontend) | `http://localhost:8080` | Where the frontend sends requests. |
@@ -94,12 +94,38 @@ Every error is `application/problem+json` (RFC 9457): `status`, `title`, `detail
 Validation messages follow the server's locale (Spanish on this machine).
 
 ## Turning on the AI explanation (optional)
+The key and the model live in a **local file that git never sees**, not on the command line:
 ```bash
 cd backend
-GEMINI_API_KEY='<your key>' WELLNESS_ADMIN_PASSWORD='dev-admin-pass' \
-  JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn spring-boot:run -Dspring-boot.run.profiles=postgres
+cp config/secrets.example.yml config/secrets.yml     # secrets.yml is git-ignored
+chmod 600 config/secrets.yml                         # only you can read it
+code config/secrets.yml                              # or any editor: paste the key between the quotes of api-key
 ```
-Put the key in your shell or a password manager, not in a file of this project and not in a chat. In the app open **My plan**, press **I agree, allow AI explanations**, then **Explain my plan**. The page says whether the text was **written by AI** or is a **standard summary**. What is sent, exactly: the plan's names, its kept exercises and meals, the calorie target, and the names of the body areas where exercises were adjusted. Never sent: name, email, id, documents, measurements, fact wording, removed exercise names. `mvn test` never uses the key (the build blanks it) and never reaches the network.
+```yaml
+app:
+  llm:
+    gemini:
+      api-key: "<your key>"
+      model: gemini-3.8-flash       # check the exact id, see below
+```
+Then start the backend as usual (no key on the command line) and look for the startup line:
+```
+AI explanations: enabled (model gemini-3.8-flash)       # or: disabled (no API key configured)
+```
+In the app open **My plan**, press **I agree, allow AI explanations**, then **Explain my plan**. The page says whether the text was **written by AI** or is a **standard summary**.
+
+**Which model ids can my key use?** Run this from the project root (it reads the key from the file, so you never paste it):
+```bash
+KEY=$(sed -n 's/^ *api-key: *"\(.*\)".*/\1/p' backend/config/secrets.yml)
+curl -s -H "x-goog-api-key: $KEY" https://generativelanguage.googleapis.com/v1beta/models | grep '"name"'
+```
+Use the part after `models/` as `model:`. If the model name is wrong the explanation card shows the standard summary and the backend log says `HTTP status 404`.
+
+How the settings are found, from strongest to weakest: `backend/config/secrets.yml`, then the `GEMINI_API_KEY` / `GEMINI_MODEL` environment variables, then the defaults in `application.yml` (no key, `gemini-2.5-flash`). The same file can also hold `app.admin.initial-password` and `app.jwt.secret` (see the template). Without the file the app starts normally and AI is off.
+
+**Safety of the file:** it is in `.gitignore` (check with `git check-ignore -v backend/config/secrets.yml`), the key is never printed in logs, and `mvn test` never reads it (tests run under the `test` profile, and `SecretsFileGuardTest` fails if that ever changes). Never paste a real key in a chat or a commit; if one is exposed, delete it in Google AI Studio and create a new one.
+
+What is sent to the provider: the plan's names, its kept exercises and meals, the calorie target, and the names of the body areas where exercises were adjusted. Never sent: name, email, id, documents, measurements, fact wording, removed exercise names.
 
 ## Trying the health documents feature
 Use the **invented** sample `docs/samples/invented-checkup.txt` (never a real report). In the frontend open **Health data**, give permission, upload it and watch the status change from *Processing* to *Ready*. Only the owner can read it: an admin token gets 403. When the text is ready the server also proposes **facts** (injuries, measurements, restrictions...). Open **Facts to review**, confirm, correct or reject them; only confirmed facts will ever count. For a document uploaded earlier press **Find facts**. PDFs work if they have selectable text; scanned PDFs fail with a clear reason because there is no OCR.
