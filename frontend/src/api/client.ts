@@ -2,8 +2,11 @@ import type {
   CatalogItem,
   CatalogItemRequest,
   CatalogResource,
+  ConsentStatus,
   DietType,
   Goal,
+  HealthDocumentDetail,
+  HealthDocumentSummary,
   MealPlanAdmin,
   MealPlanRequest,
   PreferencesRequest,
@@ -49,7 +52,10 @@ export function setUnauthorizedHandler(handler: () => void): void {
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = accessToken
   const headers: Record<string, string> = {}
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // A FormData body must NOT get a Content-Type from us: the browser adds "multipart/form-data; boundary=...",
+  // and a hand-written header would be missing the boundary and break the upload.
+  const isForm = body instanceof FormData
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
 
   let response: Response
@@ -57,7 +63,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     response = await fetch(BASE_URL + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     })
   } catch {
     // fetch only rejects on network problems (server down, CORS blocked, offline), never on HTTP error codes
@@ -118,4 +124,21 @@ export const api = {
   updateMealPlan: (id: number, body: MealPlanRequest) =>
     request<MealPlanAdmin>('PUT', `/api/admin/meal-plans/${id}`, body),
   deleteMealPlan: (id: number) => request<void>('DELETE', `/api/admin/meal-plans/${id}`),
+
+  // ---- health data (consent first, then documents; the server only lets the owner in) ----
+  consent: (userId: number) => request<ConsentStatus>('GET', `/api/users/${userId}/health-consent`),
+  grantConsent: (userId: number) => request<ConsentStatus>('PUT', `/api/users/${userId}/health-consent`),
+  revokeConsent: (userId: number) => request<ConsentStatus>('DELETE', `/api/users/${userId}/health-consent`),
+
+  healthDocuments: (userId: number) => request<HealthDocumentSummary[]>('GET', `/api/users/${userId}/health-documents`),
+  healthDocument: (userId: number, id: number) =>
+    request<HealthDocumentDetail>('GET', `/api/users/${userId}/health-documents/${id}`),
+  uploadHealthDocument: (userId: number, file: File) => {
+    const form = new FormData()
+    form.append('file', file) // the part name must be "file": it is what the controller's @RequestParam expects
+    return request<HealthDocumentSummary>('POST', `/api/users/${userId}/health-documents`, form)
+  },
+  deleteHealthDocument: (userId: number, id: number) =>
+    request<void>('DELETE', `/api/users/${userId}/health-documents/${id}`),
+  deleteAllHealthDocuments: (userId: number) => request<void>('DELETE', `/api/users/${userId}/health-documents`),
 }

@@ -5,7 +5,7 @@
 # Backend (Spring Boot 4.1, Java 25). `java` is not linked system-wide on this machine, so point JAVA_HOME at the Homebrew JDK:
 cd backend
 JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn spring-boot:run     # http://localhost:8080
-JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 38 tests
+JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 60 tests
 
 # Frontend (Vite + React + TypeScript)
 cd frontend
@@ -13,7 +13,7 @@ npm install
 npm run dev                                                      # http://localhost:5173
 npm run build && npm run lint                                    # type-check, bundle, lint
 ```
-By default the database is **in-memory H2**: every backend restart wipes users and preferences, and Flyway rebuilds the schema and seed data. The 38 tests always use H2.
+By default the database is **in-memory H2**: every backend restart wipes users and preferences, and Flyway rebuilds the schema and seed data. The tests always use H2.
 
 ## Run on PostgreSQL (persistent data, pgvector)
 ```bash
@@ -59,6 +59,9 @@ The generated admin password appears in the startup log: `Generated admin passwo
 | `GET /api/goals`, `/api/diet-types`, `/api/training-locations` | public | catalogs, sorted by name |
 | `POST /api/health/assessment` | public | BMI, BMR, TDEE and advice for the given body data |
 | `GET` / `PUT /api/users/{userId}/preferences` | that user or ADMIN | read / replace (upsert) preferences |
+| `GET`, `PUT`, `DELETE /api/users/{userId}/health-consent` | that user only | read / give / withdraw permission to process health documents |
+| `POST`, `GET /api/users/{userId}/health-documents` | that user only | upload (multipart field `file`, returns 202 and starts background extraction) / list |
+| `GET`, `DELETE /api/users/{userId}/health-documents/{id}` | that user only | read the extracted text and status / delete one. `DELETE` on the collection deletes all |
 | `GET /api/users/{userId}/recommendation` | that user or ADMIN | metrics, workout, meal plan scaled to the target kcal, notes |
 | `PUT` / `DELETE /api/admin/{goals,diet-types,training-locations}/{code}` | ADMIN | create-or-update / delete a catalog item (409 if still referenced) |
 | `GET`, `POST /api/admin/workout-templates`, `GET`, `PUT`, `DELETE .../{id}` | ADMIN | full workout templates with days and exercises |
@@ -75,9 +78,13 @@ Every error is `application/problem+json` (RFC 9457): `status`, `title`, `detail
 | 401 | missing, invalid or expired token; wrong email or password (same message for both) |
 | 403 | valid token, not allowed (someone else's data, or admin area) |
 | 404 | user, template, plan or preferences not found |
-| 409 | email already registered; catalog item still in use |
+| 409 | email already registered; catalog item still in use; health consent missing; document limit reached |
+| 413 | uploaded file larger than 5 MB |
 
 Validation messages follow the server's locale (Spanish on this machine).
+
+## Trying the health documents feature
+Use the **invented** sample `docs/samples/invented-checkup.txt` (never a real report). In the frontend open **Health data**, give permission, upload it and watch the status change from *Processing* to *Ready*. Only the owner can read it: an admin token gets 403. PDFs work if they have selectable text; scanned PDFs fail with a clear reason because there is no OCR.
 
 ## Code map
 ```
@@ -89,12 +96,13 @@ backend/src/main/java/com/wellness/
   meal/      MealPlan -> Meal (aggregate)
   plan/      recommendation engine: Strategy interface + implementations, service, response views
   admin/     admin CRUD: AdminPlanService (Template Method) + workout/meal subclasses, controllers, request records
+  healthdoc/ consent, health documents, async text extraction (Strategy: PdfTextExtractor, PlainTextExtractor)
   security/  SecurityConfig, JWT encode/decode, login, AdminBootstrap, 401/403 JSON handlers
   web/       ApiExceptionHandler + shared exceptions
 frontend/src/
   api/       typed fetch client + DTO types
   auth/      AuthProvider, JWT decoding (UI only), useAuth
-  pages/     Home, Login, Register, Preferences, Recommendation
+  pages/     Home, Login, Register, Preferences, Recommendation, HealthDocuments
   pages/admin/ AdminLayout (role gate + tabs), catalogs, workout templates, meal plans (lists + editors)
   components/ Layout, ProtectedRoute, Field, ConfirmDelete, ErrorSummary
 ```

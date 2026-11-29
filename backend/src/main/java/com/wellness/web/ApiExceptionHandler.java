@@ -1,5 +1,6 @@
 package com.wellness.web;
 
+import com.wellness.healthdoc.ConsentRequiredException;
 import com.wellness.security.InvalidCredentialsException;
 import com.wellness.user.EmailAlreadyUsedException;
 import java.util.LinkedHashMap;
@@ -10,6 +11,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** One place that turns exceptions into HTTP responses (cross-cutting concern, keeps controllers clean). */
 @RestControllerAdvice
@@ -42,6 +45,24 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ProblemDetail onBadCredentials(InvalidCredentialsException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+    }
+
+    @ExceptionHandler(ConsentRequiredException.class)
+    public ProblemDetail onConsentRequired(ConsentRequiredException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 413 Payload Too Large: Spring rejects the upload before our code runs (limits in application.yml). */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ProblemDetail onUploadTooLarge(MaxUploadSizeExceededException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, "The file is larger than 5 MB");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ProblemDetail onMissingPart(MissingServletRequestPartException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
+        pd.setProperty("errors", Map.of(ex.getRequestPartName(), "A file is required"));
+        return pd;
     }
 
     @ExceptionHandler(ConflictException.class)

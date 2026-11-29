@@ -34,6 +34,25 @@ public class TestHttp {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    /** Sends one file as multipart/form-data in a part called "file" (what a browser form or FormData does). */
+    public HttpResponse<String> upload(String path, String token, String filename, String contentType, byte[] content)
+            throws Exception {
+        String boundary = "----test" + UUID.randomUUID();
+        var body = new java.io.ByteArrayOutputStream();
+        body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
+                + "\"\r\nContent-Type: " + contentType + "\r\n\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        body.write(content);
+        body.write(("\r\n--" + boundary + "--\r\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
+        }
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     /** First occurrence of "name":value in a JSON string, as text. */
     public static String field(String json, String name) {
         Matcher m = Pattern.compile("\"" + name + "\":\"?([^\",}\\]]+)").matcher(json);

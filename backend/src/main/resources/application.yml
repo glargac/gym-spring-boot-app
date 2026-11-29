@@ -12,6 +12,15 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB      # a check-up PDF is far smaller; the cap protects memory (we hold the bytes while extracting)
+      max-request-size: 6MB
+
+server:
+  tomcat:
+    # Without this, Tomcat drops the connection on an oversized upload instead of letting us answer 413.
+    max-swallow-size: 20MB
 
 app:
   jwt:

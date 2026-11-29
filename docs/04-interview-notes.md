@@ -1,4 +1,4 @@
-# Interview Notes (steps 0 to 5, pattern refactor, admin screens, Postgres)
+# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents)
 
 Format for every step: **concept → likely question → honest critique of the code**. In the interview you will see working but flawed code, so the critique is the main exercise.
 
@@ -141,8 +141,29 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 - **Operational:** dev credentials as defaults in `docker-compose.yml` are acceptable for localhost only (bound to `127.0.0.1`), never for anything shared. Named volumes keep data across `down`; `down -v` deletes it.
 - **Why pgvector instead of a dedicated vector DB:** one database to run, back up and secure, SQL joins between embeddings and relational data, transactions. A dedicated store wins at very large scale or with specialised indexes.
 
+## 19. Health documents: consent, upload and asynchronous extraction
+- **Async with a status field:** upload answers `202 Accepted` at once with status `PROCESSING`; a background worker extracts the text and sets `TEXT_EXTRACTED` or `FAILED`; the client polls. 202 means "received, not done", unlike 201.
+- **`@Async` self-invocation trap:** `@Async` (like `@Transactional`) works through a Spring proxy, so calling the method from inside its own class bypasses the proxy and runs synchronously. That is why `DocumentProcessor` is a separate bean from `HealthDocumentService`.
+- **Commit before you hand off:** the upload method is deliberately not `@Transactional`. The row must be committed before the worker looks for it, otherwise the worker can run first and find nothing (a classic race).
+- **Bounded executor = back-pressure:** 2 threads and a queue of 20. PDF parsing is CPU-bound, so extra threads (or virtual threads, which help with *waiting*, not computing) add nothing. When the queue is full the executor rejects the task and we mark the document failed ("server busy") instead of exhausting memory.
+- **Short transaction around the result only:** extraction runs outside any transaction so no database connection is held while a PDF is parsed (`TransactionTemplate` for the final update).
+- **Untrusted files:** the type is decided by the file's **magic bytes** (`%PDF-`, strict UTF-8 without control characters), never by the filename or `Content-Type`, which the client controls. Limits on size (5 MB, answered with 413; Tomcat's `max-swallow-size` is needed or the connection is just dropped), pages (50) and characters (100 000). Library error messages are not shown to users because they can quote parts of the file.
+- **Strategy again:** `TextExtractor` implementations are injected as an ordered list. Order matters: `%PDF-` is also valid UTF-8, so a PDF extractor must be asked before the plain-text one (a test documents the overlap).
+- **No OCR:** a scanned PDF is a picture, so text extraction returns nothing. We say so explicitly instead of failing silently.
+- **Privacy by design:**
+  - Consent before processing, revocable, purpose-specific (the UI says an AI step will ask again).
+  - Data minimisation: only the text is kept, never the file.
+  - `@OwnerOnly`: even an ADMIN gets 403. Administrators are not entitled to read medical data.
+  - Someone else's document id gives 404, not 403, so its existence is not revealed.
+  - The entity has no generated `toString` and nothing logs the text.
+  - "Delete everything" removes all text.
+- **`Clock` injection:** `LocalDateTime.now()` inside services is a hidden dependency; with an injected `Clock` a test can fix time. (The same smell is still open in `HealthMetricsService`.)
+- **Bug found while testing:** the DB filled `uploaded_at` after the insert, so the 202 response showed `null`. Setting it in the application fixed it.
+- **Frontend:** a `FormData` upload must not get a hand-written `Content-Type` (the browser adds the multipart boundary); a file input cannot be cleared through React state, only through its ref; polling runs only while something is `PROCESSING` and stops when everything has settled; extracted text is rendered inside `<pre>` as plain text so React escapes any markup in it.
+- **Flaws:** the consent table keeps only the latest state (a compliance trail needs an append-only log); extraction has no timeout, so a pathological PDF can hold a worker; documents stay when consent is revoked until the user deletes them; the text is not encrypted at rest; no virus scanning; polling every 1.5 s is crude (server-sent events or WebSockets would push the change); the limit of 10 documents is hard-coded.
+
 ## Coming next
-1. Health documents: upload, text extraction, facts with a confirmation step, consent and delete-everything
+1. Health facts: an LLM-free first version, then structured extraction with a user **confirmation screen** (nothing affects a plan until confirmed)
 2. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests
 3. Rules engine: tag exercises by body area and remove unsafe ones before the LLM sees anything
 4. RAG over guideline documents with pgvector (chunking, embeddings, retrieval)

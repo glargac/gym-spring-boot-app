@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { HealthDocumentsPage } from './pages/HealthDocumentsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -27,6 +28,7 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route path="preferences" element={<PreferencesPage />} />
               <Route path="recommendation" element={<RecommendationPage />} />
+              <Route path="health" element={<HealthDocumentsPage />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="catalogs" replace />} />
                 <Route path="catalogs" element={<AdminCatalogsPage />} />

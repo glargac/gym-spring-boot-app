@@ -10,3 +10,4 @@
 - **Meal calories**: `meal.kcal` is the base weight of a meal in a ~2000 kcal day. The recommendation scales every meal by `targetKcal / sum(kcal)`.
 - **Deleting reference rows**: foreign keys protect them. Deleting a goal, diet type or location that is still used fails and the API answers 409.
 - **Aggregates**: `workout_template -> workout_day -> workout_exercise` and `meal_plan -> meal` are saved and deleted as a unit (JPA cascade + orphan removal).
+- **Health documents (V5, shared by H2 and Postgres)**: `health_consent` (one row per user, `revoked_at` NULL = active) and `health_document` (metadata, status `PROCESSING | TEXT_EXTRACTED | FAILED`, and the extracted text in `VARCHAR(100000)`). The original file is **not stored** (data minimisation). Both tables cascade on user deletion.

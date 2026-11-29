@@ -1,0 +1,22 @@
+INVENTED SAMPLE: this is made-up data for testing, not a real medical report.
+
+Annual check-up summary
+Patient: Sample Person, 34 years
+Date: 2026-03-02
+
+Measurements
+- Blood pressure: 128/84 mmHg (slightly elevated, recheck in 3 months)
+- Resting heart rate: 68 bpm
+- Total cholesterol: 214 mg/dL (borderline high)
+- LDL cholesterol: 138 mg/dL
+- Fasting glucose: 94 mg/dL (normal)
+
+History and findings
+- Lower back injury (L4-L5 disc protrusion), diagnosed 2025. Avoid heavy spinal loading and deep forward bending under load.
+- Mild right knee pain after running, no ligament tear confirmed.
+- No known food allergies.
+
+Recommendations from the doctor
+- Low-impact cardio is preferred. Strengthen core and hip muscles gradually.
+- Reduce saturated fat and added sugar. Increase fibre.
+- Review again in 6 months.

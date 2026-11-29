@@ -491,8 +491,76 @@ button.danger {
   padding-left: 1.25rem;
 }
 
+/* ---------- health documents ---------- */
+.notice {
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 1rem;
+  color: var(--warn);
+  background: var(--warn-soft);
+  border-radius: 10px;
+}
+.plain-list {
+  margin: 0.5rem 0 1rem;
+  padding-left: 1.25rem;
+}
+.plain-list li {
+  margin: 0.25rem 0;
+}
+.upload-form {
+  margin-top: 0.5rem;
+}
+.doc-list {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.doc {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--border);
+}
+.doc-head {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+.status {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.status-text_extracted {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.status-failed {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.status-processing {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.doc-text {
+  max-height: 20rem;
+  margin: 0.75rem 0 0;
+  padding: 1rem;
+  overflow: auto;
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-2);
+  border-radius: 10px;
+}
+
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
+  .doc-head {
+    grid-template-columns: 1fr;
+  }
   .grid-2,
   .grid-3,
   .exercise-row,

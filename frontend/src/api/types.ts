@@ -164,3 +164,30 @@ export interface MealPlanAdmin {
   name: string
   meals: MealView[]
 }
+
+// ---------------------------------------------------------------------------------------------
+// Health documents (/api/users/{id}/health-documents, /health-consent). Owner-only on the server.
+// ---------------------------------------------------------------------------------------------
+
+export type DocumentStatus = 'PROCESSING' | 'TEXT_EXTRACTED' | 'FAILED'
+
+export interface ConsentStatus {
+  granted: boolean
+  grantedAt: string | null
+  revokedAt: string | null
+}
+
+export interface HealthDocumentSummary {
+  id: number
+  filename: string
+  sizeBytes: number
+  status: DocumentStatus
+  errorMessage: string | null
+  uploadedAt: string | null
+  characters: number
+}
+
+export interface HealthDocumentDetail {
+  summary: HealthDocumentSummary
+  extractedText: string | null
+}
