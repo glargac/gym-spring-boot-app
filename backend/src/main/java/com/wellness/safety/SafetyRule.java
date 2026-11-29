@@ -11,6 +11,6 @@ import java.util.List;
  */
 public interface SafetyRule {
 
-    /** The reasons this rule objects to the exercise, in words the user will read. Empty list = no objection. */
-    List<String> objections(ExerciseProfile exercise, List<SafetyFact> confirmedFacts);
+    /** The objections this rule has to the exercise (area + reason in words the user will read). Empty list = no objection. */
+    List<Objection> objections(ExerciseProfile exercise, List<SafetyFact> confirmedFacts);
 }

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '../api/client'
 import type { BmiCategory } from '../api/types'
 import { useAuth } from '../auth/useAuth'
+import { ExplanationCard } from '../components/ExplanationCard'
 import { useFetch } from '../hooks/useFetch'
 
 const CATEGORY_LABEL: Record<BmiCategory, string> = {
@@ -64,6 +65,8 @@ export function RecommendationPage() {
           </ul>
         )}
       </section>
+
+      <ExplanationCard userId={userId} />
 
       {workout && (
         <section className="card">

@@ -33,3 +33,10 @@ app:
   cors:
     # Comma-separated origins of browser apps allowed to call the API (the Vite dev server by default).
     allowed-origins: ${WELLNESS_CORS_ORIGINS:http://localhost:5173}
+  llm:
+    gemini:
+      # The key comes ONLY from the environment. Empty = no AI: the explanation falls back to a template.
+      api-key: ${GEMINI_API_KEY:}
+      # Check the provider's current model list if this one is ever retired.
+      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      timeout: 20s

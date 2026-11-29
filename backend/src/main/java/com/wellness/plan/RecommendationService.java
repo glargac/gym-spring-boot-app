@@ -137,7 +137,7 @@ public class RecommendationService {
                 if (verdict.allowed()) {
                     kept.add(exercise);
                 } else {
-                    removed.add(new RemovedExercise(day.dayIndex(), exercise.name(), verdict.reasons()));
+                    removed.add(new RemovedExercise(day.dayIndex(), exercise.name(), verdict.reasons(), verdict.areas()));
                 }
                 if (!verdict.checked()) {
                     unchecked.add(exercise.name());

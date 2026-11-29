@@ -11,11 +11,11 @@ import org.springframework.stereotype.Component;
 public class RestrictionRule implements SafetyRule {
 
     @Override
-    public List<String> objections(ExerciseProfile exercise, List<SafetyFact> confirmedFacts) {
+    public List<Objection> objections(ExerciseProfile exercise, List<SafetyFact> confirmedFacts) {
         return confirmedFacts.stream()
                 .filter(f -> f.category() == FactCategory.RESTRICTION && f.hasSpecificArea())
                 .filter(f -> exercise.getStresses().contains(f.bodyArea()))
-                .map(f -> "it loads your " + f.bodyArea().displayName().toLowerCase() + " and you confirmed the restriction: " + f.label())
+                .map(f -> new Objection(f.bodyArea(), "it loads your " + f.bodyArea().displayName().toLowerCase() + " and you confirmed the restriction: " + f.label()))
                 .toList();
     }
 }

@@ -239,3 +239,17 @@ export interface FactRequest {
   label: string
   detail: string | null
 }
+
+// ---------------------------------------------------------------------------------------------
+// AI explanation (/api/users/{id}/ai-consent and /recommendation/explanation). Owner-only.
+// ---------------------------------------------------------------------------------------------
+
+export interface Explanation {
+  text: string
+  /** AI = written by a language model and approved by the server's checks; TEMPLATE = written by plain code. */
+  source: 'AI' | 'TEMPLATE'
+  model: string | null
+  /** Why a TEMPLATE was used. Null for AI. */
+  note: string | null
+  disclaimer: string
+}

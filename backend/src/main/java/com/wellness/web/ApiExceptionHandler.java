@@ -1,5 +1,6 @@
 package com.wellness.web;
 
+import com.wellness.explain.AiConsentRequiredException;
 import com.wellness.healthdoc.ConsentRequiredException;
 import com.wellness.security.InvalidCredentialsException;
 import com.wellness.user.EmailAlreadyUsedException;
@@ -50,6 +51,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ConsentRequiredException.class)
     public ProblemDetail onConsentRequired(ConsentRequiredException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(AiConsentRequiredException.class)
+    public ProblemDetail onAiConsentRequired(AiConsentRequiredException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ProblemDetail onTooManyRequests(TooManyRequestsException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
     /** 413 Payload Too Large: Spring rejects the upload before our code runs (limits in application.yml). */

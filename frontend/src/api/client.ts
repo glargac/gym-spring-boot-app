@@ -4,6 +4,7 @@ import type {
   CatalogResource,
   ConsentStatus,
   DietType,
+  Explanation,
   FactRequest,
   Goal,
   HealthDocumentDetail,
@@ -159,4 +160,10 @@ export const api = {
     request<HealthFact[]>('POST', `/api/users/${userId}/health-facts/refresh?documentId=${documentId}`),
   deleteHealthFact: (userId: number, id: number) => request<void>('DELETE', `/api/users/${userId}/health-facts/${id}`),
   deleteAllHealthFacts: (userId: number) => request<void>('DELETE', `/api/users/${userId}/health-facts`),
+
+  // ---- AI explanation: a separate permission, then a paid external call on the server ----
+  aiConsent: (userId: number) => request<ConsentStatus>('GET', `/api/users/${userId}/ai-consent`),
+  grantAiConsent: (userId: number) => request<ConsentStatus>('PUT', `/api/users/${userId}/ai-consent`),
+  revokeAiConsent: (userId: number) => request<ConsentStatus>('DELETE', `/api/users/${userId}/ai-consent`),
+  explainPlan: (userId: number) => request<Explanation>('POST', `/api/users/${userId}/recommendation/explanation`),
 }

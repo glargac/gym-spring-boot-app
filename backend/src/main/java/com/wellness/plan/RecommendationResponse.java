@@ -1,6 +1,7 @@
 package com.wellness.plan;
 
 import com.wellness.health.HealthMetrics;
+import com.wellness.healthfact.BodyArea;
 import java.util.List;
 
 /** workout and mealPlan are null when nothing suitable exists; "notes" says why. */
@@ -14,7 +15,8 @@ public record RecommendationResponse(
     /** removed: exercises taken out of the template because of the user's CONFIRMED health facts, each with the reason. */
     public record WorkoutView(String name, String matchedBy, int daysPerWeek, List<DayView> days, List<RemovedExercise> removed) {}
 
-    public record RemovedExercise(int dayIndex, String name, List<String> reasons) {}
+    /** areas: the body areas that caused the removal (the explanation uses these, never the exercise name or the fact text). */
+    public record RemovedExercise(int dayIndex, String name, List<String> reasons, List<BodyArea> areas) {}
 
     public record DayView(int dayIndex, String focus, List<ExerciseView> exercises) {}
 

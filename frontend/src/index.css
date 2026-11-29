@@ -622,6 +622,22 @@ details summary {
   margin: 0.5rem 0;
 }
 
+/* ---------- AI explanation ---------- */
+.ai-text {
+  margin: 0.75rem 0 0;
+  padding: 1rem;
+  white-space: pre-wrap;
+  background: var(--surface-2);
+  border-radius: 12px;
+}
+.ai-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
   .doc-head {

@@ -1,4 +1,4 @@
-# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents, facts, safety rules)
+# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents, facts, safety rules, LLM)
 
 Format for every step: **concept → likely question → honest critique of the code**. In the interview you will see working but flawed code, so the critique is the main exercise.
 
@@ -188,8 +188,24 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 - **Conservative by design:** it does not judge severity ("any exercise loading the injured area goes"), so it can remove too much. That is the safe direction for a wellness app, and it is why a human-written alternative is the follow-up.
 - **Flaws:** the tags are a developer's guess and need professional review; exercises are matched by NAME, so a new exercise from the admin editor has no profile until someone tags it (there is no admin screen for tags yet); no rule for conditions such as hypertension or for allergies against meals; no suggestion of alternatives; the engine is only as good as the facts the user confirmed.
 
+## 22. Calling an LLM safely (ports and adapters, privacy, validation)
+- **Ports and adapters (Dependency Inversion):** the application depends on `LlmClient`; `GeminiClient` is the only class that knows Gemini's JSON. Swapping provider = one new adapter and a config line; tests use `FakeLlmClient` and an in-process HTTP server that pretends to be Gemini (`GeminiClientTest`), so nothing needs a key or the network. `UnavailableLlmClient` is the Null Object used when no key is set.
+- **Four layers of defence, none of which trusts the model:**
+  1. *Minimise what goes out.* `ExplanationInput` is the complete list: plan names, kept exercises, meals, calorie target, and only the body-area names where exercises were removed. No identity, no documents, no measurements, no fact wording, no removed-exercise names. A test asserts each of these is absent from the real prompt.
+  2. *Separate instructions from data.* Rules live in the system instruction, plan data only in the user prompt, so text inside the data cannot pose as an instruction (a prompt-injection mitigation; the injection surface is also tiny because user documents never reach the prompt).
+  3. *Validate the output with code.* Reject answers that are empty, too long, contain links/markup or medical wording, or mention a removed exercise (whole-word, case-insensitive). Problems are generic strings so the retry reminder never teaches the model the forbidden name.
+  4. *Degrade, don't fail.* One retry, then a template written by code; a provider outage, a timeout or a missing key also lead to the template, and the UI says which one the user is reading.
+- **The model writes, the code decides:** which exercises are in the plan was settled by the rules engine before the model is called. That is how you answer "how do you handle hallucinations": grounding in data you control, structured limits, validation, and a deterministic fallback.
+- **Purpose limitation:** `ai_consent` is separate from `health_consent`; a test proves consent for documents does not unlock AI. The consent screen states exactly what is sent and is the user's only chance to see it, so it must stay in step with `ExplanationInput`.
+- **Secrets:** the key comes only from the environment (`GEMINI_API_KEY`), is sent in a header (never in the URL, which ends up in logs), is masked in `toString`, and error messages never include the response body or the exception text. The Maven build blanks the variable for tests so a developer's real key can never be used (and billed) by `mvn test`.
+- **Cost and abuse control:** a per-user sliding-window limit (5 per hour, 429) that counts only calls that really reach the provider. Honest limit: it is in memory, so it resets on restart and is not shared across instances; a real deployment would use Redis or a gateway.
+- **Not holding a connection while waiting:** the service is not `@Transactional`; the database is read in a short transaction, then the slow HTTP call happens without one. Connect and read timeouts are set so a slow provider cannot hold a request thread forever.
+- **Gemini detail worth knowing:** `finishReason` other than `STOP` (SAFETY, MAX_TOKENS...) means the text is missing or cut mid-sentence, so it is treated as a failure, not shown. Output limits on some models also count hidden "thinking" tokens, which is another way an answer can come back empty.
+- **Why POST:** generating an explanation can trigger a paid external call, so it is neither safe to repeat nor cacheable; it is not a GET.
+- **Flaws:** never tried against the real API in this repo (only a protocol-level fake), so the exact model name and response quirks are unverified; the template is plain; a validator cannot prove an answer is *true* (it could misdescribe a meal), only that it breaks no rule; the limiter and the duplicated consent code are weak spots; free-tier providers may use submitted content, which the consent text can only point to, not control.
+
 ## Coming next
-1. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests; the LLM writes the explanation from the already-safe plan and the list of removed exercises, a validator rejects an answer that mentions a removed exercise
+1. Try it with a real `GEMINI_API_KEY` and check the model name and answer quality
 2. Admin screen to tag exercises with body areas (so new exercises are not "unchecked")
 3. Rules for conditions and allergies; suggest alternatives from exercises that are safe for the user
 4. A second extractor behind `FactExtractor` that uses the LLM (the confirmation step stays)

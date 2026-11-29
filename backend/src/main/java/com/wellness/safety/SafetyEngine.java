@@ -1,5 +1,6 @@
 package com.wellness.safety;
 
+import com.wellness.healthfact.BodyArea;
 import com.wellness.healthfact.FactCategory;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,9 +16,20 @@ public class SafetyEngine {
     /**
      * @param allowed   false = remove the exercise
      * @param checked   false = nothing was known about the exercise, so no rule could look at it
-     * @param reasons   why it was removed (empty when allowed)
+     * @param objections why it was removed (empty when allowed)
      */
-    public record Verdict(boolean allowed, boolean checked, List<String> reasons) {}
+    public record Verdict(boolean allowed, boolean checked, List<Objection> objections) {
+
+        /** The reasons in words, for the plan. */
+        public List<String> reasons() {
+            return objections.stream().map(Objection::reason).toList();
+        }
+
+        /** The distinct body areas involved, in the order they were found. */
+        public List<BodyArea> areas() {
+            return objections.stream().map(Objection::area).distinct().toList();
+        }
+    }
 
     private final List<SafetyRule> rules; // every implementation, sorted by @Order
 
@@ -33,11 +45,11 @@ public class SafetyEngine {
         if (profile == null) {
             return new Verdict(true, false, List.of());
         }
-        List<String> reasons = new ArrayList<>();
+        List<Objection> objections = new ArrayList<>();
         for (SafetyRule rule : rules) {
-            reasons.addAll(rule.objections(profile, confirmedFacts));
+            objections.addAll(rule.objections(profile, confirmedFacts));
         }
-        return new Verdict(reasons.isEmpty(), true, List.copyOf(reasons));
+        return new Verdict(objections.isEmpty(), true, List.copyOf(objections));
     }
 
     /** True when at least one confirmed fact could actually remove something (otherwise "unchecked" is not worth mentioning). */
