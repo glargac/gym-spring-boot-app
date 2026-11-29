@@ -1,5 +1,6 @@
 package com.wellness.healthdoc;
 
+import com.wellness.healthfact.HealthFactService;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,12 +22,14 @@ public class DocumentProcessor {
     private final List<TextExtractor> extractors; // injected sorted by @Order
     private final HealthDocumentRepository documents;
     private final TransactionTemplate transaction;
+    private final HealthFactService facts;
 
     public DocumentProcessor(List<TextExtractor> extractors, HealthDocumentRepository documents,
-                             TransactionTemplate transaction) {
+                             TransactionTemplate transaction, HealthFactService facts) {
         this.extractors = extractors;
         this.documents = documents;
         this.transaction = transaction;
+        this.facts = facts;
     }
 
     @Async("documentExecutor")
@@ -57,5 +60,15 @@ public class DocumentProcessor {
                 document.markFailed(finalFailure);
             }
         }));
+
+        // Second, SEPARATE transaction for the proposals. If looking for facts ever crashes, the document must still
+        // end up TEXT_EXTRACTED (the text is valuable on its own); one transaction would roll both back together.
+        if (failure == null) {
+            try {
+                facts.proposeFor(documentId);
+            } catch (RuntimeException e) {
+                log.warn("Fact extraction crashed for document {} ({})", documentId, e.getClass().getSimpleName());
+            }
+        }
     }
 }

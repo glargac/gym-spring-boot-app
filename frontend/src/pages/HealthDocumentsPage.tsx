@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { DocumentStatus, HealthDocumentSummary } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { ConfirmDelete } from '../components/ConfirmDelete'
+import { HealthTabs } from '../components/HealthTabs'
 import { useFetch } from '../hooks/useFetch'
 
 const MAX_BYTES = 5 * 1024 * 1024 // mirrors the server limit, so the user hears about it before uploading
@@ -20,6 +22,7 @@ function formatSize(bytes: number): string {
 export function HealthDocumentsPage() {
   const { session } = useAuth()
   const userId = session!.userId
+  const navigate = useNavigate()
 
   const [version, setVersion] = useState(0) // bumping it reloads both the consent and the document list
   const consent = useFetch(() => api.consent(userId), [userId, version])
@@ -88,6 +91,17 @@ export function HealthDocumentsPage() {
     }
   }
 
+  // Re-runs the fact search on a stored document, then shows the result for review.
+  async function findFacts(id: number) {
+    setMessage(null)
+    try {
+      await api.refreshFacts(userId, id)
+      navigate('/health/facts')
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Could not look for facts')
+    }
+  }
+
   async function removeAll() {
     setMessage(null)
     try {
@@ -101,13 +115,18 @@ export function HealthDocumentsPage() {
   return (
     <div className="stack">
       <section className="card">
-        <h1>Health documents</h1>
+        <h1>Health data</h1>
+        <HealthTabs />
         <p className="muted">
           Upload a medical check-up so your plan can take injuries and health notes into account. This app gives wellness
           suggestions, not medical advice: always ask a doctor about serious findings.
         </p>
         <p className="notice">
           While you are learning, use an <strong>invented</strong> document, not your real one.
+        </p>
+        <p className="muted small">
+          After a document is ready, the facts we find in it wait for your review under &quot;Facts to review&quot;.
+          Deleting a document also deletes the facts that were found in it.
         </p>
       </section>
 
@@ -181,7 +200,7 @@ export function HealthDocumentsPage() {
         {list.length > 0 && (
           <ul className="doc-list">
             {list.map((doc) => (
-              <DocumentRow key={doc.id} doc={doc} userId={userId} onDelete={() => removeOne(doc.id)} />
+              <DocumentRow key={doc.id} doc={doc} userId={userId} onDelete={() => removeOne(doc.id)} onFindFacts={() => findFacts(doc.id)} />
             ))}
           </ul>
         )}
@@ -190,7 +209,17 @@ export function HealthDocumentsPage() {
   )
 }
 
-function DocumentRow({ doc, userId, onDelete }: { doc: HealthDocumentSummary; userId: number; onDelete: () => Promise<void> }) {
+function DocumentRow({
+  doc,
+  userId,
+  onDelete,
+  onFindFacts,
+}: {
+  doc: HealthDocumentSummary
+  userId: number
+  onDelete: () => Promise<void>
+  onFindFacts: () => Promise<void>
+}) {
   const [open, setOpen] = useState(false)
   return (
     <li className="doc">
@@ -205,9 +234,14 @@ function DocumentRow({ doc, userId, onDelete }: { doc: HealthDocumentSummary; us
         <span className={`status status-${doc.status.toLowerCase()}`}>{STATUS_LABEL[doc.status]}</span>
         <div className="row-actions">
           {doc.status === 'TEXT_EXTRACTED' && (
-            <button type="button" onClick={() => setOpen((o) => !o)}>
-              {open ? 'Hide text' : 'View text'}
-            </button>
+            <>
+              <button type="button" onClick={() => setOpen((o) => !o)}>
+                {open ? 'Hide text' : 'View text'}
+              </button>
+              <button type="button" onClick={onFindFacts}>
+                Find facts
+              </button>
+            </>
           )}
           <ConfirmDelete onConfirm={onDelete} />
         </div>

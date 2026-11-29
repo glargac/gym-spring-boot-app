@@ -71,6 +71,8 @@ public class HealthDocument {
     }
 
     public Long getId() { return id; }
+    /** Lazy: only read it inside a transaction. */
+    public AppUser getUser() { return user; }
     public String getOriginalFilename() { return originalFilename; }
     public long getSizeBytes() { return sizeBytes; }
     public DocumentStatus getStatus() { return status; }

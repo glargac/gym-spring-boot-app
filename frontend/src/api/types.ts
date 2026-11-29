@@ -191,3 +191,43 @@ export interface HealthDocumentDetail {
   summary: HealthDocumentSummary
   extractedText: string | null
 }
+
+// ---------------------------------------------------------------------------------------------
+// Health facts (/api/users/{id}/health-facts). Owner-only. Only CONFIRMED facts may ever affect a plan.
+// ---------------------------------------------------------------------------------------------
+
+export type FactCategory = 'INJURY' | 'CONDITION' | 'MEASUREMENT' | 'ALLERGY' | 'RESTRICTION'
+export type FactStatus = 'PROPOSED' | 'CONFIRMED' | 'REJECTED'
+export type FactSource = 'EXTRACTED' | 'MANUAL'
+export type BodyArea =
+  | 'NECK'
+  | 'SHOULDER'
+  | 'UPPER_BACK'
+  | 'LOWER_BACK'
+  | 'ELBOW'
+  | 'WRIST'
+  | 'HIP'
+  | 'KNEE'
+  | 'ANKLE'
+  | 'GENERAL'
+
+export interface HealthFact {
+  id: number
+  documentId: number | null
+  documentFilename: string | null
+  source: FactSource
+  category: FactCategory
+  bodyArea: BodyArea | null
+  bodyAreaName: string | null
+  label: string
+  detail: string | null
+  status: FactStatus
+  createdAt: string
+}
+
+export interface FactRequest {
+  category: FactCategory
+  bodyArea: BodyArea | null
+  label: string
+  detail: string | null
+}

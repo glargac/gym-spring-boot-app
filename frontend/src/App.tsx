@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import { Layout } from './components/Layout'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { HealthDocumentsPage } from './pages/HealthDocumentsPage'
+import { HealthFactsPage } from './pages/HealthFactsPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -29,6 +30,7 @@ export default function App() {
               <Route path="preferences" element={<PreferencesPage />} />
               <Route path="recommendation" element={<RecommendationPage />} />
               <Route path="health" element={<HealthDocumentsPage />} />
+              <Route path="health/facts" element={<HealthFactsPage />} />
               <Route path="admin" element={<AdminLayout />}>
                 <Route index element={<Navigate to="catalogs" replace />} />
                 <Route path="catalogs" element={<AdminCatalogsPage />} />

@@ -556,6 +556,54 @@ button.danger {
   border-radius: 10px;
 }
 
+/* ---------- health facts ---------- */
+.fact-group {
+  margin-top: 1rem;
+}
+.fact-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fact {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--border);
+}
+.fact-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.fact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.25rem;
+}
+.fact-detail {
+  margin: 0.25rem 0 0;
+  max-width: 46rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.chip-area {
+  color: var(--text);
+  background: var(--surface-2);
+}
+.chip-manual {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.fact-form {
+  margin-top: 0.75rem;
+}
+details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 /* ---------- small screens ---------- */
 @media (max-width: 560px) {
   .doc-head {

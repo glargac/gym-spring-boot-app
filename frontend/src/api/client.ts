@@ -4,9 +4,11 @@ import type {
   CatalogResource,
   ConsentStatus,
   DietType,
+  FactRequest,
   Goal,
   HealthDocumentDetail,
   HealthDocumentSummary,
+  HealthFact,
   MealPlanAdmin,
   MealPlanRequest,
   PreferencesRequest,
@@ -141,4 +143,20 @@ export const api = {
   deleteHealthDocument: (userId: number, id: number) =>
     request<void>('DELETE', `/api/users/${userId}/health-documents/${id}`),
   deleteAllHealthDocuments: (userId: number) => request<void>('DELETE', `/api/users/${userId}/health-documents`),
+
+  // ---- health facts: proposed by the server, decided by the user ----
+  healthFacts: (userId: number) => request<HealthFact[]>('GET', `/api/users/${userId}/health-facts`),
+  addHealthFact: (userId: number, body: FactRequest) => request<HealthFact>('POST', `/api/users/${userId}/health-facts`, body),
+  editHealthFact: (userId: number, id: number, body: FactRequest) =>
+    request<HealthFact>('PUT', `/api/users/${userId}/health-facts/${id}`, body),
+  confirmHealthFact: (userId: number, id: number) =>
+    request<HealthFact>('POST', `/api/users/${userId}/health-facts/${id}/confirm`),
+  rejectHealthFact: (userId: number, id: number) =>
+    request<HealthFact>('POST', `/api/users/${userId}/health-facts/${id}/reject`),
+  confirmAllFromDocument: (userId: number, documentId: number) =>
+    request<HealthFact[]>('POST', `/api/users/${userId}/health-facts/confirm-all?documentId=${documentId}`),
+  refreshFacts: (userId: number, documentId: number) =>
+    request<HealthFact[]>('POST', `/api/users/${userId}/health-facts/refresh?documentId=${documentId}`),
+  deleteHealthFact: (userId: number, id: number) => request<void>('DELETE', `/api/users/${userId}/health-facts/${id}`),
+  deleteAllHealthFacts: (userId: number) => request<void>('DELETE', `/api/users/${userId}/health-facts`),
 }

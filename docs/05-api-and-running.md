@@ -5,7 +5,7 @@
 # Backend (Spring Boot 4.1, Java 25). `java` is not linked system-wide on this machine, so point JAVA_HOME at the Homebrew JDK:
 cd backend
 JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn spring-boot:run     # http://localhost:8080
-JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 60 tests
+JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 87 tests
 
 # Frontend (Vite + React + TypeScript)
 cd frontend
@@ -62,6 +62,11 @@ The generated admin password appears in the startup log: `Generated admin passwo
 | `GET`, `PUT`, `DELETE /api/users/{userId}/health-consent` | that user only | read / give / withdraw permission to process health documents |
 | `POST`, `GET /api/users/{userId}/health-documents` | that user only | upload (multipart field `file`, returns 202 and starts background extraction) / list |
 | `GET`, `DELETE /api/users/{userId}/health-documents/{id}` | that user only | read the extracted text and status / delete one. `DELETE` on the collection deletes all |
+| `GET`, `POST /api/users/{userId}/health-facts` | that user only | list facts (proposed, confirmed, rejected) / add one by hand (starts confirmed, needs consent) |
+| `PUT`, `DELETE /api/users/{userId}/health-facts/{id}` | that user only | correct / delete a fact. `DELETE` on the collection deletes all |
+| `POST /api/users/{userId}/health-facts/{id}/confirm` and `/reject` | that user only | the user's decision on a proposed fact (can be changed later) |
+| `POST /api/users/{userId}/health-facts/confirm-all?documentId=` | that user only | confirm every still-proposed fact of one document |
+| `POST /api/users/{userId}/health-facts/refresh?documentId=` | that user only | find facts again in a stored document; decisions already made are kept |
 | `GET /api/users/{userId}/recommendation` | that user or ADMIN | metrics, workout, meal plan scaled to the target kcal, notes |
 | `PUT` / `DELETE /api/admin/{goals,diet-types,training-locations}/{code}` | ADMIN | create-or-update / delete a catalog item (409 if still referenced) |
 | `GET`, `POST /api/admin/workout-templates`, `GET`, `PUT`, `DELETE .../{id}` | ADMIN | full workout templates with days and exercises |
@@ -84,7 +89,7 @@ Every error is `application/problem+json` (RFC 9457): `status`, `title`, `detail
 Validation messages follow the server's locale (Spanish on this machine).
 
 ## Trying the health documents feature
-Use the **invented** sample `docs/samples/invented-checkup.txt` (never a real report). In the frontend open **Health data**, give permission, upload it and watch the status change from *Processing* to *Ready*. Only the owner can read it: an admin token gets 403. PDFs work if they have selectable text; scanned PDFs fail with a clear reason because there is no OCR.
+Use the **invented** sample `docs/samples/invented-checkup.txt` (never a real report). In the frontend open **Health data**, give permission, upload it and watch the status change from *Processing* to *Ready*. Only the owner can read it: an admin token gets 403. When the text is ready the server also proposes **facts** (injuries, measurements, restrictions...). Open **Facts to review**, confirm, correct or reject them; only confirmed facts will ever count. For a document uploaded earlier press **Find facts**. PDFs work if they have selectable text; scanned PDFs fail with a clear reason because there is no OCR.
 
 ## Code map
 ```
@@ -97,12 +102,13 @@ backend/src/main/java/com/wellness/
   plan/      recommendation engine: Strategy interface + implementations, service, response views
   admin/     admin CRUD: AdminPlanService (Template Method) + workout/meal subclasses, controllers, request records
   healthdoc/ consent, health documents, async text extraction (Strategy: PdfTextExtractor, PlainTextExtractor)
+  healthfact/ facts proposed from document text (Strategy: KeywordFactExtractor), the confirm/reject/edit flow, BodyArea
   security/  SecurityConfig, JWT encode/decode, login, AdminBootstrap, 401/403 JSON handlers
   web/       ApiExceptionHandler + shared exceptions
 frontend/src/
   api/       typed fetch client + DTO types
   auth/      AuthProvider, JWT decoding (UI only), useAuth
-  pages/     Home, Login, Register, Preferences, Recommendation, HealthDocuments
+  pages/     Home, Login, Register, Preferences, Recommendation, HealthDocuments, HealthFacts
   pages/admin/ AdminLayout (role gate + tabs), catalogs, workout templates, meal plans (lists + editors)
   components/ Layout, ProtectedRoute, Field, ConfirmDelete, ErrorSummary
 ```

@@ -1,4 +1,4 @@
-# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents)
+# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents and facts)
 
 Format for every step: **concept → likely question → honest critique of the code**. In the interview you will see working but flawed code, so the critique is the main exercise.
 
@@ -162,10 +162,24 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 - **Frontend:** a `FormData` upload must not get a hand-written `Content-Type` (the browser adds the multipart boundary); a file input cannot be cleared through React state, only through its ref; polling runs only while something is `PROCESSING` and stops when everything has settled; extracted text is rendered inside `<pre>` as plain text so React escapes any markup in it.
 - **Flaws:** the consent table keeps only the latest state (a compliance trail needs an append-only log); extraction has no timeout, so a pathological PDF can hold a worker; documents stay when consent is revoked until the user deletes them; the text is not encrypted at rest; no virus scanning; polling every 1.5 s is crude (server-sent events or WebSockets would push the change); the limit of 10 documents is hard-coded.
 
+## 20. Health facts: human-in-the-loop extraction
+- **The principle:** a machine only PROPOSES, a person decides. `PROPOSED` facts never reach a plan; only `CONFIRMED` ones do (`HealthFactService.confirmed(userId)` is the single door the rules engine will use). Extraction is unreliable, so the confirmation step is the safety mechanism, not a nicety.
+- **Strategy for extraction:** `FactExtractor` is an interface with a rule-based implementation (`KeywordFactExtractor`); an LLM-based one can be added behind the same interface and the service merges all results. It is a pure function of the text (no DB, no network), so it is tested with plain unit tests.
+- **Rule-based means honest limits:** keywords in English and Spanish, one sentence at a time, and a simple negation look-back (`no`, `not`, `without`, `sin`) so "no known food allergies" and "no ligament tear" do not become facts while "knee pain" in the same sentence still does. It will miss synonyms and can be wrong. Negation is a classic NLP problem: false positives (a denied injury reported as real) are worse than a miss here, which is why the look-back exists and why the user reviews everything.
+- **Unicode in regexes:** `UNICODE_CHARACTER_CLASS` is needed for `\b` and `\w` to understand accented letters (lesión, rodilla, muñeca).
+- **A small state machine:** PROPOSED to CONFIRMED or REJECTED, and either can be changed later (restore a rejected fact, withdraw a confirmation). Transitions are separate `POST .../confirm` and `.../reject` endpoints rather than a free-form PATCH of `status`, so only legal moves exist. Entity methods (`confirm()`, `reject()`, `edit()`) hold the rules; named static factories (`proposed(...)`, `manual(...)`) say how a fact is born and which status it starts in. A fact typed by the user starts CONFIRMED because nobody needs to double-check the user's own words.
+- **Edit is not confirm:** correcting a wrong proposal keeps it PROPOSED; the user still has to agree.
+- **Cross-field rule:** an INJURY must have a body area, otherwise it could never protect anything (choose GENERAL if unsure).
+- **Idempotent refresh:** "find facts again" drops stale proposals, re-runs the extractors and skips anything the document already has in any status, so it never duplicates a fact or resurrects one the user rejected.
+- **Two transactions on purpose:** the document is marked `TEXT_EXTRACTED` first and the facts are proposed in a second transaction. If fact extraction crashes, the (valuable) text is not rolled back with it.
+- **Privacy rules carried over:** `@OwnerOnly` (not even an admin), 404 for someone else's id, adding a fact needs consent but viewing and deleting never do (withdrawing consent must not trap the user's data), deleting a document deletes the facts found in it (the UI says so), manual facts survive.
+- **Shared vocabulary:** `BodyArea` is the enum the rules engine will use to tag exercises. It is duplicated in the database CHECK constraint and in the TypeScript union: three places to update when it grows (a known coupling).
+- **Flaws:** keyword lists are hard-coded and tiny; no confidence score; no way to see WHERE in the document a fact came from beyond the evidence sentence; the confirmed fact keeps a copy of text even if the user later edits the source; polling/refresh is manual; `MAX_FACTS_PER_USER` is a magic number.
+
 ## Coming next
-1. Health facts: an LLM-free first version, then structured extraction with a user **confirmation screen** (nothing affects a plan until confirmed)
-2. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests
-3. Rules engine: tag exercises by body area and remove unsafe ones before the LLM sees anything
-4. RAG over guideline documents with pgvector (chunking, embeddings, retrieval)
+1. Rules engine: tag every exercise with the body areas it stresses and remove the ones that conflict with a CONFIRMED injury or restriction; explain what changed in the recommendation
+2. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests; the LLM only writes the explanation, the rules decide
+3. A second extractor behind `FactExtractor` that uses the LLM (the confirmation step stays)
+4. RAG over guideline documents with pgvector (chunking, embeddings, retrieval), tested on a real Postgres
 5. Frontend tests (Vitest + Testing Library), optimistic locking for admin editors, refresh tokens, login rate limiting
 6. Observer with `ApplicationEventPublisher`, Parameter Object for `HealthMetricsService.calculate`
