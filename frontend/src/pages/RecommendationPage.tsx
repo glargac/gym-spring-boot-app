@@ -77,6 +77,9 @@ export function RecommendationPage() {
                 <h3>
                   <span className="day-number">Day {day.dayIndex}</span> {day.focus}
                 </h3>
+                {day.exercises.length === 0 && (
+                  <p className="muted small">Nothing is left on this day for your safety. Ask a professional for an alternative.</p>
+                )}
                 <ul>
                   {day.exercises.map((exercise) => (
                     <li key={exercise.name}>
@@ -90,6 +93,23 @@ export function RecommendationPage() {
               </article>
             ))}
           </div>
+          {workout.removed.length > 0 && (
+            <div className="removed">
+              <h3>Removed for your safety</h3>
+              <p className="muted small">
+                These exercises were taken out because of health facts you confirmed.{' '}
+                <Link to="/health/facts">Review your facts</Link>
+              </p>
+              <ul>
+                {workout.removed.map((item, index) => (
+                  <li key={`${item.dayIndex}-${item.name}-${index}`}>
+                    <strong>{item.name}</strong> <span className="muted">(day {item.dayIndex})</span>
+                    <div className="muted small">Not included because {item.reasons.join('; ')}.</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 

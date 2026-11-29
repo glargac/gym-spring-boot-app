@@ -8,7 +8,13 @@ import com.wellness.plan.RecommendationResponse.DayView;
 import com.wellness.plan.RecommendationResponse.ExerciseView;
 import com.wellness.plan.RecommendationResponse.MealPlanView;
 import com.wellness.plan.RecommendationResponse.MealView;
+import com.wellness.plan.RecommendationResponse.RemovedExercise;
 import com.wellness.plan.RecommendationResponse.WorkoutView;
+import com.wellness.healthfact.HealthFactService;
+import com.wellness.safety.ExerciseProfile;
+import com.wellness.safety.ExerciseProfileRepository;
+import com.wellness.safety.SafetyEngine;
+import com.wellness.safety.SafetyFact;
 import com.wellness.user.AppUser;
 import com.wellness.user.UserPreference;
 import com.wellness.user.UserPreferenceRepository;
@@ -17,8 +23,13 @@ import com.wellness.web.NotFoundException;
 import com.wellness.workout.WorkoutTemplate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,15 +44,22 @@ public class RecommendationService {
     private final HealthMetricsService health;
     private final List<WorkoutMatchStrategy> workoutStrategies; // injected already sorted by @Order
     private final MealPlanRepository mealPlans;
+    private final HealthFactService healthFacts;
+    private final ExerciseProfileRepository exerciseProfiles;
+    private final SafetyEngine safety;
 
     public RecommendationService(UserRepository users, UserPreferenceRepository preferences,
                                  HealthMetricsService health, List<WorkoutMatchStrategy> workoutStrategies,
-                                 MealPlanRepository mealPlans) {
+                                 MealPlanRepository mealPlans, HealthFactService healthFacts,
+                                 ExerciseProfileRepository exerciseProfiles, SafetyEngine safety) {
         this.users = users;
         this.preferences = preferences;
         this.health = health;
         this.workoutStrategies = workoutStrategies;
         this.mealPlans = mealPlans;
+        this.healthFacts = healthFacts;
+        this.exerciseProfiles = exerciseProfiles;
+        this.safety = safety;
     }
 
     /** One transaction: the lazy days/exercises/meals are read while mapping to views (open-in-view is off). */
@@ -55,7 +73,7 @@ public class RecommendationService {
                 user.getWeightKg().doubleValue(), user.getActivityLevel());
 
         List<String> notes = new ArrayList<>();
-        WorkoutView workout = pickWorkout(pref, notes);
+        WorkoutView workout = applySafety(pickWorkout(pref, notes), userId, notes);
         MealPlan mealPlan = pickMealPlan(pref, notes);
 
         Integer targetKcal = null;
@@ -84,6 +102,66 @@ public class RecommendationService {
         }
         notes.add("No workout plan exists yet for goal " + pref.getGoal().getCode());
         return null;
+    }
+
+    /**
+     * The safety step: removes exercises that clash with the user's CONFIRMED health facts. It runs on the plan that was
+     * matched by goal, location and days, so the plan is chosen first and then made safe. PROPOSED and REJECTED facts
+     * are never consulted: only what the user confirmed counts.
+     *
+     * Everything that could not be enforced is said out loud in the notes (facts without a body area, exercises
+     * without a profile, days that ended up empty). Silence would look like "checked and fine".
+     */
+    private WorkoutView applySafety(WorkoutView workout, Long userId, List<String> notes) {
+        if (workout == null) {
+            return null;
+        }
+        List<SafetyFact> confirmed = healthFacts.confirmed(userId).stream()
+                .map(f -> new SafetyFact(f.getCategory(), f.getBodyArea(), f.getLabel()))
+                .toList();
+        if (confirmed.isEmpty()) {
+            return workout; // nothing the user has confirmed, so nothing to enforce
+        }
+        notes.addAll(safety.unenforceable(confirmed));
+
+        Map<String, ExerciseProfile> profiles = exerciseProfiles.findAll().stream()
+                .collect(Collectors.toMap(p -> profileKey(p.getName()), Function.identity()));
+
+        List<DayView> days = new ArrayList<>();
+        List<RemovedExercise> removed = new ArrayList<>();
+        Set<String> unchecked = new LinkedHashSet<>();
+        for (DayView day : workout.days()) {
+            List<ExerciseView> kept = new ArrayList<>();
+            for (ExerciseView exercise : day.exercises()) {
+                var verdict = safety.evaluate(profiles.get(profileKey(exercise.name())), confirmed);
+                if (verdict.allowed()) {
+                    kept.add(exercise);
+                } else {
+                    removed.add(new RemovedExercise(day.dayIndex(), exercise.name(), verdict.reasons()));
+                }
+                if (!verdict.checked()) {
+                    unchecked.add(exercise.name());
+                }
+            }
+            if (kept.isEmpty() && !day.exercises().isEmpty()) {
+                notes.add("Every exercise on day " + day.dayIndex() + " (" + day.focus() + ") was removed for your safety. "
+                        + "Ask a professional for a suitable alternative.");
+            }
+            days.add(new DayView(day.dayIndex(), day.focus(), kept));
+        }
+        if (!removed.isEmpty()) {
+            notes.add(removed.size() + " exercise" + (removed.size() == 1 ? " was" : "s were")
+                    + " removed from this plan because of your confirmed health facts (details below).");
+        }
+        if (!unchecked.isEmpty() && safety.hasEnforceableFacts(confirmed)) {
+            notes.add("These exercises have no body-area information yet, so they could not be checked against your health facts: "
+                    + String.join(", ", unchecked) + ".");
+        }
+        return new WorkoutView(workout.name(), workout.matchedBy(), workout.daysPerWeek(), days, removed);
+    }
+
+    private static String profileKey(String exerciseName) {
+        return exerciseName.strip().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -120,7 +198,7 @@ public class RecommendationService {
                 .map(d -> new DayView(d.getDayIndex(), d.getFocus(), d.getExercises().stream()
                         .map(e -> new ExerciseView(e.getName(), e.getSets(), e.getReps())).toList()))
                 .toList();
-        return new WorkoutView(t.getName(), matchedBy, t.getDaysPerWeek(), days);
+        return new WorkoutView(t.getName(), matchedBy, t.getDaysPerWeek(), days, List.of());
     }
 
     /**

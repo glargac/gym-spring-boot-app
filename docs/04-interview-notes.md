@@ -1,4 +1,4 @@
-# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents and facts)
+# Interview Notes (steps 0 to 5, patterns, admin screens, Postgres, health documents, facts, safety rules)
 
 Format for every step: **concept → likely question → honest critique of the code**. In the interview you will see working but flawed code, so the critique is the main exercise.
 
@@ -176,10 +176,22 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 - **Shared vocabulary:** `BodyArea` is the enum the rules engine will use to tag exercises. It is duplicated in the database CHECK constraint and in the TypeScript union: three places to update when it grows (a known coupling).
 - **Flaws:** keyword lists are hard-coded and tiny; no confidence score; no way to see WHERE in the document a fact came from beyond the evidence sentence; the confirmed fact keeps a copy of text even if the user later edits the source; polling/refresh is manual; `MAX_FACTS_PER_USER` is a magic number.
 
+## 21. A deterministic safety rules engine
+- **Why code and not the LLM:** an instruction to an LLM ("avoid deadlifts for this user") can be ignored or misread; a filter in code cannot be talked out of its decision, always gives the same answer for the same input, and can be unit-tested exhaustively. The LLM may later explain the plan, never decide what is safe.
+- **Strategy again (third time):** `SafetyRule` implementations (`InjuryRule`, `RestrictionRule`) are injected as an ordered list into `SafetyEngine`; an exercise is removed as soon as one rule objects, and every objection becomes a reason shown to the user. A new rule (for a medical condition, say) is a new class. Rules receive plain values (`SafetyFact`, `ExerciseProfile`), not JPA entities, so they are pure functions tested without Spring or a database.
+- **Tri-state, not boolean:** an exercise can be *allowed and checked*, *removed*, or *allowed but UNCHECKED* because nothing is known about it. Treating "unknown" as "fine" silently is how safety holes appear, so unknown exercises are kept but reported ("could not be checked against your health facts: ..."). Likewise a profile with no stress rows (known, harmless) is different from no profile at all.
+- **Never fail silently:** facts with no specific body area cannot be matched, so the plan says "could not be applied automatically, check with a professional"; a day left empty is kept and explained instead of disappearing; the response lists every removed exercise with its reason.
+- **Only CONFIRMED facts count:** proposed and rejected facts are never read (tested). The rest of the app can only reach health facts through `HealthFactService.confirmed(userId)`, one narrow door.
+- **Data modelling:** body areas per exercise live in an `@ElementCollection` (a set of enum values in its own table, no entity class). An `@EntityGraph` loads all profiles with their sets in one query, avoiding N+1 while the plan is checked. A seeded-data guard test fails if any exercise has no profile.
+- **A privacy consequence found while building:** the recommendation now says things like "removed because of your lower back injury", which is health information. The endpoint therefore became owner-only (admins get 403). When a feature starts to reveal sensitive data, re-check who can reach it.
+- **A decision worth defending:** confirmed facts are still applied after the user withdraws consent for processing new documents. The facts are the user's own confirmed statements and ignoring them could recommend something harmful; the user can delete the facts at any time to stop it. The opposite choice (stop using them) is defensible too, which is why it is written down.
+- **Conservative by design:** it does not judge severity ("any exercise loading the injured area goes"), so it can remove too much. That is the safe direction for a wellness app, and it is why a human-written alternative is the follow-up.
+- **Flaws:** the tags are a developer's guess and need professional review; exercises are matched by NAME, so a new exercise from the admin editor has no profile until someone tags it (there is no admin screen for tags yet); no rule for conditions such as hypertension or for allergies against meals; no suggestion of alternatives; the engine is only as good as the facts the user confirmed.
+
 ## Coming next
-1. Rules engine: tag every exercise with the body areas it stresses and remove the ones that conflict with a CONFIRMED injury or restriction; explain what changed in the recommendation
-2. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests; the LLM only writes the explanation, the rules decide
-3. A second extractor behind `FactExtractor` that uses the LLM (the confirmation step stays)
-4. RAG over guideline documents with pgvector (chunking, embeddings, retrieval), tested on a real Postgres
-5. Frontend tests (Vitest + Testing Library), optimistic locking for admin editors, refresh tokens, login rate limiting
-6. Observer with `ApplicationEventPublisher`, Parameter Object for `HealthMetricsService.calculate`
+1. `LlmClient` interface with a Gemini adapter (key from `GEMINI_API_KEY`) and a stub for tests; the LLM writes the explanation from the already-safe plan and the list of removed exercises, a validator rejects an answer that mentions a removed exercise
+2. Admin screen to tag exercises with body areas (so new exercises are not "unchecked")
+3. Rules for conditions and allergies; suggest alternatives from exercises that are safe for the user
+4. A second extractor behind `FactExtractor` that uses the LLM (the confirmation step stays)
+5. RAG over guideline documents with pgvector (chunking, embeddings, retrieval), tested on a real Postgres
+6. Frontend tests (Vitest + Testing Library), optimistic locking for admin editors, refresh tokens, login rate limiting

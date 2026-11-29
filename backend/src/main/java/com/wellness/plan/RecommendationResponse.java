@@ -11,7 +11,10 @@ public record RecommendationResponse(
         MealPlanView mealPlan,
         List<String> notes) {
 
-    public record WorkoutView(String name, String matchedBy, int daysPerWeek, List<DayView> days) {}
+    /** removed: exercises taken out of the template because of the user's CONFIRMED health facts, each with the reason. */
+    public record WorkoutView(String name, String matchedBy, int daysPerWeek, List<DayView> days, List<RemovedExercise> removed) {}
+
+    public record RemovedExercise(int dayIndex, String name, List<String> reasons) {}
 
     public record DayView(int dayIndex, String focus, List<ExerciseView> exercises) {}
 

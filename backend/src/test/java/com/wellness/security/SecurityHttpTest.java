@@ -75,6 +75,8 @@ class SecurityHttpTest {
         String adminToken = http.login("admin@wellness.local", "admin-test-pass");
 
         assertThat(http.call("GET", "/api/users/" + user[0] + "/preferences", adminToken, null).statusCode()).isEqualTo(404);
+        // ...but the recommendation now carries health-derived details, so it is owner-only
+        assertThat(http.call("GET", "/api/users/" + user[0] + "/recommendation", adminToken, null).statusCode()).isEqualTo(403);
     }
 
     @Test

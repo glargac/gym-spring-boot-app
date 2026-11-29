@@ -80,11 +80,19 @@ export interface DayView {
   exercises: ExerciseView[]
 }
 
+/** An exercise taken out of the plan because of a fact the user confirmed, with the reasons in plain words. */
+export interface RemovedExercise {
+  dayIndex: number
+  name: string
+  reasons: string[]
+}
+
 export interface WorkoutView {
   name: string
   matchedBy: string
   daysPerWeek: number
   days: DayView[]
+  removed: RemovedExercise[]
 }
 
 export interface MealView {

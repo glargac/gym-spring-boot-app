@@ -5,7 +5,7 @@
 # Backend (Spring Boot 4.1, Java 25). `java` is not linked system-wide on this machine, so point JAVA_HOME at the Homebrew JDK:
 cd backend
 JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn spring-boot:run     # http://localhost:8080
-JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 87 tests
+JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test                # 107 tests
 
 # Frontend (Vite + React + TypeScript)
 cd frontend
@@ -67,7 +67,7 @@ The generated admin password appears in the startup log: `Generated admin passwo
 | `POST /api/users/{userId}/health-facts/{id}/confirm` and `/reject` | that user only | the user's decision on a proposed fact (can be changed later) |
 | `POST /api/users/{userId}/health-facts/confirm-all?documentId=` | that user only | confirm every still-proposed fact of one document |
 | `POST /api/users/{userId}/health-facts/refresh?documentId=` | that user only | find facts again in a stored document; decisions already made are kept |
-| `GET /api/users/{userId}/recommendation` | that user or ADMIN | metrics, workout, meal plan scaled to the target kcal, notes |
+| `GET /api/users/{userId}/recommendation` | that user only | metrics, workout (with unsafe exercises removed, and why), meal plan scaled to the target kcal, notes. Owner-only because it now carries health-derived details |
 | `PUT` / `DELETE /api/admin/{goals,diet-types,training-locations}/{code}` | ADMIN | create-or-update / delete a catalog item (409 if still referenced) |
 | `GET`, `POST /api/admin/workout-templates`, `GET`, `PUT`, `DELETE .../{id}` | ADMIN | full workout templates with days and exercises |
 | `GET`, `POST /api/admin/meal-plans`, `GET`, `PUT`, `DELETE .../{id}` | ADMIN | full meal plans with meals (kcal are base weights, scaled per user) |
@@ -102,6 +102,7 @@ backend/src/main/java/com/wellness/
   plan/      recommendation engine: Strategy interface + implementations, service, response views
   admin/     admin CRUD: AdminPlanService (Template Method) + workout/meal subclasses, controllers, request records
   healthdoc/ consent, health documents, async text extraction (Strategy: PdfTextExtractor, PlainTextExtractor)
+  safety/    rules engine: ExerciseProfile (what each exercise loads), SafetyRule Strategy (InjuryRule, RestrictionRule), SafetyEngine
   healthfact/ facts proposed from document text (Strategy: KeywordFactExtractor), the confirm/reject/edit flow, BodyArea
   security/  SecurityConfig, JWT encode/decode, login, AdminBootstrap, 401/403 JSON handlers
   web/       ApiExceptionHandler + shared exceptions
