@@ -2,6 +2,7 @@ package com.wellness.llm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.wellness.embedding.EmbeddingClient;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,11 +17,13 @@ class SecretsFileGuardTest {
 
     @Autowired LlmProperties properties;
     @Autowired LlmClient client;
+    @Autowired EmbeddingClient embeddings;
 
     @Test
     void theTestRunNeverHasAnAIKey() {
         assertThat(properties.gemini().configured()).as("an API key leaked into the test run").isFalse();
         assertThat(client.isAvailable()).isFalse();
         assertThat(client).isInstanceOf(UnavailableLlmClient.class);
+        assertThat(embeddings.isAvailable()).isFalse();
     }
 }
