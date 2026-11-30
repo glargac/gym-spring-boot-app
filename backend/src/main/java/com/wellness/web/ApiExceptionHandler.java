@@ -81,6 +81,11 @@ public class ApiExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ProblemDetail onServiceUnavailable(ServiceUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+    }
+
     /** 409 Conflict: the request is valid but clashes with existing state. */
     @ExceptionHandler(EmailAlreadyUsedException.class)
     public ProblemDetail onEmailTaken(EmailAlreadyUsedException ex) {

@@ -92,6 +92,23 @@ The generated admin password appears in the startup log: `Generated admin passwo
 
 Send the token as `Authorization: Bearer <token>`. Everything not listed as public is denied by default.
 
+## Nutrition guidelines (RAG ingestion, `postgres` profile only)
+
+| Method and path | Who | What |
+|-----------------|-----|------|
+| `POST /api/admin/guidelines?title=...&dietType=...` | ADMIN | multipart `file` (PDF with text or UTF-8 .txt); no `dietType` = every diet. 201, 409 duplicate text, 503 no key or embedding failure |
+| `GET /api/admin/guidelines` | ADMIN | list with chunk counts |
+| `DELETE /api/admin/guidelines/{id}` | ADMIN | delete a document and its chunks |
+
+Adding a guideline sends its text to Gemini (`gemini-embedding-2`), so never upload personal data here. Invented samples are in `docs/samples/guidelines/`:
+
+```bash
+TOKEN=$(curl -s localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"admin@wellness.local","password":"YOUR_ADMIN_PASSWORD"}' | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
+curl -s "localhost:8080/api/admin/guidelines?title=General%20eating" -H "Authorization: Bearer $TOKEN" -F file=@docs/samples/guidelines/general-eating.txt
+curl -s "localhost:8080/api/admin/guidelines?title=Vegan%20protein&dietType=VEGAN" -H "Authorization: Bearer $TOKEN" -F file=@docs/samples/guidelines/vegan-protein.txt
+```
+
 ## Error format
 Every error is `application/problem+json` (RFC 9457): `status`, `title`, `detail`, `instance`, plus `errors: {field: message}` for validation problems (nested fields appear as `days[0].exercises[0].name`).
 

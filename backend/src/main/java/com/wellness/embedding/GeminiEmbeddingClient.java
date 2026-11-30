@@ -17,7 +17,7 @@ import tools.jackson.databind.JsonNode;
  * Adapter for Gemini embeddings (batchEmbedContents). A single query is sent as a batch of one, so there is only one
  * request and response shape to maintain.
  *
- * Written from Google's documentation and tested against a local stub; NOT yet verified against the live service.
+ * Tests use a local stub. The request and response format was also checked once against the live service (2026-11-30).
  *
  * The model is a constant, not a setting, because the text format below belongs to THIS model (older models take a
  * "taskType" field instead). Changing it also means embedding every stored document again.
@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
 public class GeminiEmbeddingClient implements EmbeddingClient {
 
     static final String MODEL = "gemini-embedding-2";
-    static final int BATCH_SIZE = 50; // conservative: the documented maximum could not be confirmed
+    static final int BATCH_SIZE = 50; // a batch of this size was accepted live; the maximum is not documented
     /** The service silently cuts over-long input (8192 tokens). Refusing early is better than a half-embedded text. */
     static final int MAX_CHARS = 8_000;
 
