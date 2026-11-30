@@ -68,6 +68,30 @@ public class GuidelineRepository {
         return jdbc.sql(SUMMARY + " WHERE d.id = :id").param("id", id).query(GuidelineRepository::summary).optional();
     }
 
+    /**
+     * Nearest chunks by cosine distance. Must run inside a transaction (SET LOCAL ends with it).
+     *
+     * The WHERE clause is the hard rule (diet, same embedding model); similarity only orders what is allowed. The HNSW
+     * index filters AFTER searching, which can leave fewer than "limit" rows; iterative scan (pgvector 0.8+) makes it
+     * keep searching.
+     */
+    public List<GuidelineMatch> search(float[] query, String model, String dietType, int limit) {
+        jdbc.sql("SET LOCAL hnsw.iterative_scan = strict_order").update();
+        return jdbc.sql("""
+                        SELECT d.id, d.title, c.chunk_index, c.content,
+                               1 - (c.embedding <=> CAST(:query AS vector)) AS similarity
+                        FROM guideline_chunk c JOIN guideline_document d ON d.id = c.document_id
+                        WHERE c.embedding_model = :model
+                          AND (d.diet_type_code IS NULL OR d.diet_type_code = CAST(:diet AS VARCHAR))
+                        ORDER BY c.embedding <=> CAST(:query AS vector)
+                        LIMIT :limit
+                        """)
+                .param("query", toVectorLiteral(query)).param("model", model).param("diet", dietType).param("limit", limit)
+                .query((row, number) -> new GuidelineMatch(row.getLong("id"), row.getString("title"),
+                        row.getInt("chunk_index"), row.getString("content"), row.getDouble("similarity")))
+                .list();
+    }
+
     /** The chunks go with it (ON DELETE CASCADE). @return false when there was no such document */
     public boolean delete(long id) {
         return jdbc.sql("DELETE FROM guideline_document WHERE id = :id").param("id", id).update() > 0;

@@ -99,6 +99,9 @@ Send the token as `Authorization: Bearer <token>`. Everything not listed as publ
 | `POST /api/admin/guidelines?title=...&dietType=...` | ADMIN | multipart `file` (PDF with text or UTF-8 .txt); no `dietType` = every diet. 201, 409 duplicate text, 503 no key or embedding failure |
 | `GET /api/admin/guidelines` | ADMIN | list with chunk counts |
 | `DELETE /api/admin/guidelines/{id}` | ADMIN | delete a document and its chunks |
+| `GET /api/admin/guidelines/search?q=...&dietType=...` | ADMIN | top-k chunks with similarity scores, **including** those under the threshold (the query is sent to Gemini) |
+
+Retrieval settings are `app.rag.top-k` (4) and `app.rag.min-similarity` (0.60). On the samples, unrelated queries scored at most 0.54 and the best chunk of relevant ones at least 0.66. That is only 10 queries over 3 chunks: a first guess, not an evaluation.
 
 Adding a guideline sends its text to Gemini (`gemini-embedding-2`), so never upload personal data here. Invented samples are in `docs/samples/guidelines/`:
 
