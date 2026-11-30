@@ -103,6 +103,8 @@ Send the token as `Authorization: Bearer <token>`. Everything not listed as publ
 
 Retrieval settings are `app.rag.top-k` (4) and `app.rag.min-similarity` (0.60). On the samples, unrelated queries scored at most 0.54 and the best chunk of relevant ones at least 0.66. That is only 10 queries over 3 chunks: a first guess, not an evaluation.
 
+In the UI: log in as admin → **Administration → Guidelines** (add, delete, test the search). The AI explanation card lists the guidelines given to the model.
+
 Adding a guideline sends its text to Gemini (`gemini-embedding-2`), so never upload personal data here. Invented samples are in `docs/samples/guidelines/`:
 
 ```bash

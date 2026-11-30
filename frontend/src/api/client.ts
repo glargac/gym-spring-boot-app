@@ -7,6 +7,8 @@ import type {
   Explanation,
   FactRequest,
   Goal,
+  GuidelineSearchResult,
+  GuidelineSummary,
   HealthDocumentDetail,
   HealthDocumentSummary,
   HealthFact,
@@ -127,6 +129,21 @@ export const api = {
   updateMealPlan: (id: number, body: MealPlanRequest) =>
     request<MealPlanAdmin>('PUT', `/api/admin/meal-plans/${id}`, body),
   deleteMealPlan: (id: number) => request<void>('DELETE', `/api/admin/meal-plans/${id}`),
+
+  guidelines: () => request<GuidelineSummary[]>('GET', '/api/admin/guidelines'),
+  addGuideline: (title: string, dietType: string, file: File) => {
+    const form = new FormData()
+    form.append('title', title)
+    if (dietType) form.append('dietType', dietType) // absent = every diet
+    form.append('file', file)
+    return request<GuidelineSummary>('POST', '/api/admin/guidelines', form)
+  },
+  deleteGuideline: (id: number) => request<void>('DELETE', `/api/admin/guidelines/${id}`),
+  searchGuidelines: (query: string, dietType: string) => {
+    const params = new URLSearchParams({ q: query })
+    if (dietType) params.set('dietType', dietType)
+    return request<GuidelineSearchResult>('GET', `/api/admin/guidelines/search?${params}`)
+  },
 
   // ---- health data (consent first, then documents; the server only lets the owner in) ----
   consent: (userId: number) => request<ConsentStatus>('GET', `/api/users/${userId}/health-consent`),

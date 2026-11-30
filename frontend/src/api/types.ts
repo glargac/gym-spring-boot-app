@@ -255,3 +255,27 @@ export interface Explanation {
   /** Titles of the guidelines given to the model (empty for TEMPLATE). */
   sources: string[]
 }
+
+// ---- nutrition guidelines (admin, "postgres" profile only) ----
+export interface GuidelineSummary {
+  id: number
+  title: string
+  /** Null = applies to every diet. */
+  dietType: string | null
+  chunks: number
+  createdAt: string
+}
+
+export interface GuidelineMatch {
+  documentId: number
+  title: string
+  chunkIndex: number
+  content: string
+  /** Cosine similarity: 1 = same direction, 0 = unrelated. */
+  similarity: number
+}
+
+export interface GuidelineSearchResult {
+  minSimilarity: number
+  matches: GuidelineMatch[]
+}

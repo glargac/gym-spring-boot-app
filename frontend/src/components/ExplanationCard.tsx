@@ -105,6 +105,10 @@ export function ExplanationCard({ userId }: { userId: number }) {
             </span>
             {result.note && <span className="muted small">{result.note}</span>}
           </div>
+          {result.sources.length > 0 && (
+            // "given to", not "based on": the server cannot prove which parts the model used
+            <p className="muted small">Guidelines given to the AI: {result.sources.join(', ')}</p>
+          )}
           <p className="muted small">{result.disclaimer}</p>
         </>
       )}

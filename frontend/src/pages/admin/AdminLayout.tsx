@@ -13,7 +13,7 @@ export function AdminLayout() {
     return (
       <section className="card narrow">
         <h1>Admins only</h1>
-        <p className="muted">You need an administrator account to manage catalogs and plans.</p>
+        <p className="muted">You need an administrator account to manage catalogs, plans and guidelines.</p>
       </section>
     )
   }
@@ -26,6 +26,7 @@ export function AdminLayout() {
           <NavLink to="/admin/catalogs">Catalogs</NavLink>
           <NavLink to="/admin/workouts">Workout templates</NavLink>
           <NavLink to="/admin/meal-plans">Meal plans</NavLink>
+          <NavLink to="/admin/guidelines">Guidelines</NavLink>
         </nav>
       </div>
       <Outlet />

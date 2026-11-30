@@ -213,3 +213,19 @@ Controller (HTTP) → service (rules) → repository (data). `@Valid` on the DTO
 4. A second extractor behind `FactExtractor` that uses the LLM (the confirmation step stays)
 5. RAG over guideline documents with pgvector (chunking, embeddings, retrieval), tested on a real Postgres
 6. Frontend tests (Vitest + Testing Library), optimistic locking for admin editors, refresh tokens, login rate limiting
+
+## RAG over nutrition guidelines (`guideline/`, `embedding/`, `explain/GuidanceFinder`)
+
+| Question | Answer from this code |
+|---|---|
+| What is RAG here? | Find the guideline chunks closest to the plan and give them to the model as reference text. |
+| Why are health facts not retrieved by similarity? | Safety facts must all be read; a ranking can miss one. They are read in full from the database. |
+| Rules or similarity? | Diet and embedding model are SQL filters (rules). Similarity only orders what is allowed. |
+| Why top-k and a threshold? | Top-k always returns something; the threshold rejects unrelated text. |
+| Why cosine distance and HNSW? | Angle ignores vector length; HNSW is fast but approximate and filters after searching (`hnsw.iterative_scan`). |
+| Why store the model name per vector? | Vectors of different models cannot be compared; changing model means re-embedding. |
+| Why no transaction around ingestion? | No database connection is held during the HTTP call; one short transaction stores everything. |
+| Prompt injection? | Guidance stays in the user prompt, delimited, with markers stripped, and the output is validated. Reduced, not solved. |
+| Testing? | Fake model and stub server for logic; Testcontainers for real pgvector. Skipped silently without Docker. |
+
+**Open flaws:** threshold based on 10 queries over 3 chunks, no recall evaluation, faithfulness unchecked, naive chunking, synchronous ingestion, no retry on HTTP 429, whole-word exercise filter, AI consent not versioned.

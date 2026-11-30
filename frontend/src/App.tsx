@@ -11,6 +11,7 @@ import { PreferencesPage } from './pages/PreferencesPage'
 import { RecommendationPage } from './pages/RecommendationPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { AdminCatalogsPage } from './pages/admin/AdminCatalogsPage'
+import { AdminGuidelinesPage } from './pages/admin/AdminGuidelinesPage'
 import { AdminLayout } from './pages/admin/AdminLayout'
 import { AdminMealPlansPage } from './pages/admin/AdminMealPlansPage'
 import { AdminWorkoutsPage } from './pages/admin/AdminWorkoutsPage'
@@ -40,6 +41,7 @@ export default function App() {
                 <Route path="meal-plans" element={<AdminMealPlansPage />} />
                 <Route path="meal-plans/new" element={<MealPlanEditorPage />} />
                 <Route path="meal-plans/:id" element={<MealPlanEditorPage />} />
+                <Route path="guidelines" element={<AdminGuidelinesPage />} />
               </Route>
             </Route>
             <Route path="*" element={<NotFoundPage />} />
