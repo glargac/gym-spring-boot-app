@@ -38,6 +38,20 @@ Things that behave differently once the data persists:
 - **Migration numbers are shared**: `db/migration` runs on H2 and Postgres, `db/migration-postgres` only on Postgres (V4 creates the `vector` extension). Never reuse a version number across the two folders.
 - Dev database credentials (`wellness` / `wellness_dev`) are local-only defaults; override with `WELLNESS_DB_USER` and `WELLNESS_DB_PASSWORD`.
 
+### Tests that need a real PostgreSQL (Testcontainers)
+
+H2 has no vector type, so the guideline tables are tested on a throwaway `pgvector/pgvector:pg17` container. Testcontainers does not find Colima by itself:
+
+```bash
+colima start
+export DOCKER_HOST="unix://$HOME/.colima/default/docker.sock"
+export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock   # the socket path inside the VM
+cd backend && JAVA_HOME=/opt/homebrew/opt/openjdk@25 mvn test
+```
+
+Without Docker (or without these variables) the build still succeeds and those tests are **skipped**, so check the `Skipped:` count. The development database on port 5433 is never used by tests.
+
+
 ## Configuration (environment variables)
 | Variable | Default | Purpose |
 |----------|---------|---------|
