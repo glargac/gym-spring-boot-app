@@ -112,6 +112,8 @@ curl -s "localhost:8080/api/admin/guidelines?title=General%20eating" -H "Authori
 curl -s "localhost:8080/api/admin/guidelines?title=Vegan%20protein&dietType=VEGAN" -H "Authorization: Bearer $TOKEN" -F file=@docs/samples/guidelines/vegan-protein.txt
 ```
 
+With the `postgres` profile, `POST /api/users/{userId}/recommendation/explanation` also searches the guidelines (query: goal, diet and meal descriptions only), adds the matches to the prompt and returns their titles in `sources`. "Sources" means *given to the model*, not proven to be used.
+
 ## Error format
 Every error is `application/problem+json` (RFC 9457): `status`, `title`, `detail`, `instance`, plus `errors: {field: message}` for validation problems (nested fields appear as `days[0].exercises[0].name`).
 

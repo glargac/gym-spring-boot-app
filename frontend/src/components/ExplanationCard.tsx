@@ -57,8 +57,8 @@ export function ExplanationCard({ userId }: { userId: number }) {
             plan: the safety checks have already been done by this app.
           </p>
           <p>
-            <strong>What would be sent:</strong> the names of your workout and meal plan, the exercises and meals in them, your daily
-            calorie target, and the body areas where exercises were adjusted (for example &quot;lower back&quot;).
+            <strong>What would be sent:</strong> your goal and diet type, the names of your workout and meal plan, the exercises and
+            meals in them, your daily calorie target, and the body areas where exercises were adjusted (for example &quot;lower back&quot;).
           </p>
           <p>
             <strong>What is never sent:</strong> your name, email or user id, your documents, your measurements, the wording of your

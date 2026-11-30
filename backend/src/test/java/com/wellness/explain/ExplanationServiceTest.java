@@ -10,6 +10,7 @@ import com.wellness.healthfact.BodyArea;
 import com.wellness.healthfact.FactCategory;
 import com.wellness.healthfact.FactRequest;
 import com.wellness.healthfact.HealthFactService;
+import com.wellness.support.FakeGuidelineRetriever;
 import com.wellness.support.FakeLlmClient;
 import com.wellness.user.PreferenceService;
 import com.wellness.user.PreferencesRequest;
@@ -37,12 +38,19 @@ class ExplanationServiceTest {
         FakeLlmClient fakeLlm() {
             return new FakeLlmClient();
         }
+
+        @Bean
+        @Primary
+        FakeGuidelineRetriever fakeGuidelines() {
+            return new FakeGuidelineRetriever();
+        }
     }
 
     private static final String GOOD = "Your plan has three days a week and a balanced meal plan around your daily target. "
             + "Enjoy it and listen to your body.";
 
     @Autowired FakeLlmClient llm;
+    @Autowired FakeGuidelineRetriever guidelines;
     @Autowired UserService users;
     @Autowired PreferenceService preferences;
     @Autowired AiConsentService aiConsent;
@@ -56,6 +64,7 @@ class ExplanationServiceTest {
     @BeforeEach
     void setUp() {
         llm.reset();
+        guidelines.reset();
         userId = users.register(aRegistration().email(email).fullName("Private Person").build()).getId();
         preferences.save(userId, new PreferencesRequest("LOSE_WEIGHT", "GYM", "STANDARD", 3, new BigDecimal("1.5"), null));
     }
@@ -190,5 +199,78 @@ class ExplanationServiceTest {
         documentConsent.grant(userId); // a different PURPOSE
 
         assertThatThrownBy(() -> explanations.explain(userId)).isInstanceOf(AiConsentRequiredException.class);
+    }
+
+    @Test
+    void guidanceReachesTheModelAndItsTitlesAreReportedOnce() {
+        aiConsent.grant(userId);
+        guidelines.add("Hydration", "Drink water through the day.");
+        guidelines.add("Hydration", "Add a glass after training.");
+        llm.answer(GOOD);
+
+        ExplanationResponse r = explanations.explain(userId);
+
+        assertThat(llm.requests.get(0).userPrompt()).contains("Drink water through the day.", "Add a glass after training.");
+        assertThat(r.sources()).containsExactly("Hydration");
+    }
+
+    @Test
+    void theSearchTextHoldsOnlyGoalDietAndMeals() {
+        confirmLowerBackInjury();
+        aiConsent.grant(userId);
+        llm.answer(GOOD);
+
+        explanations.explain(userId);
+
+        assertThat(guidelines.diets).containsExactly("STANDARD");
+        assertThat(guidelines.queries).singleElement().asString()
+                .contains("Goal: lose weight", "Diet: standard", "Meals: ")
+                .doesNotContainIgnoringCase("back").doesNotContainIgnoringCase("injury").doesNotContainIgnoringCase("squat")
+                .doesNotContain(email, "Private Person", "doctor said so");
+    }
+
+    @Test
+    void aGuidelineNamingARemovedExerciseIsNeitherSentNorListed() {
+        confirmLowerBackInjury();
+        aiConsent.grant(userId);
+        guidelines.add("Fuel", "Eat well before a heavy SQUAT session.");
+        guidelines.add("Hydration", "Drink water.");
+        llm.answer(GOOD);
+
+        ExplanationResponse r = explanations.explain(userId);
+
+        assertThat(llm.requests.get(0).userPrompt()).contains("Drink water.").doesNotContainIgnoringCase("squat");
+        assertThat(r.sources()).containsExactly("Hydration");
+    }
+
+    @Test
+    void aRetryReusesTheSameSearchAndATemplateHasNoSources() {
+        aiConsent.grant(userId);
+        guidelines.add("Hydration", "Drink water.");
+        llm.answer("See https://example.com").answer("See https://example.com");
+
+        ExplanationResponse r = explanations.explain(userId);
+
+        assertThat(r.source()).isEqualTo(Source.TEMPLATE);
+        assertThat(r.sources()).isEmpty();
+        assertThat(guidelines.queries).hasSize(1);
+        assertThat(llm.requests.get(1).userPrompt()).contains("Drink water.");
+    }
+
+    @Test
+    void nothingIsSearchedWithoutPermissionOrWithoutAModelOrOverTheLimit() {
+        assertThatThrownBy(() -> explanations.explain(userId)).isInstanceOf(AiConsentRequiredException.class);
+        aiConsent.grant(userId);
+        llm.available = false;
+        explanations.explain(userId);
+        assertThat(guidelines.queries).isEmpty();
+
+        llm.available = true;
+        for (int i = 0; i < ExplanationRateLimiter.MAX_CALLS; i++) {
+            llm.answer(GOOD);
+            explanations.explain(userId);
+        }
+        assertThatThrownBy(() -> explanations.explain(userId)).isInstanceOf(TooManyRequestsException.class);
+        assertThat(guidelines.queries).hasSize(ExplanationRateLimiter.MAX_CALLS);
     }
 }

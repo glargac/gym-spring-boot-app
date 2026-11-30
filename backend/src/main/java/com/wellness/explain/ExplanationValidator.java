@@ -37,15 +37,17 @@ public class ExplanationValidator {
         if (MEDICAL.matcher(text).find()) {
             problems.add("contains medical wording");
         }
-        for (String name : removedExerciseNames) {
-            // Unicode-aware "whole word" match, case-insensitive. A removed exercise appearing in ANY form is rejected.
-            Pattern whole = Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(name.strip()) + "(?![\\p{L}\\p{N}])",
-                    Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-            if (whole.matcher(text).find()) {
-                problems.add("mentions an exercise that is not part of the plan");
-                break;
-            }
+        if (mentionsAny(text, removedExerciseNames)) {
+            problems.add("mentions an exercise that is not part of the plan");
         }
         return problems;
+    }
+
+    /** Unicode-aware, case-insensitive "whole word" search for any of the names. */
+    boolean mentionsAny(String text, Collection<String> names) {
+        return names.stream().anyMatch(name -> Pattern
+                .compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(name.strip()) + "(?![\\p{L}\\p{N}])",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(text).find());
     }
 }

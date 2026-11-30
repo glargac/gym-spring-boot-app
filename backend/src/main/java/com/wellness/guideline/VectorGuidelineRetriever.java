@@ -7,7 +7,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -41,6 +43,10 @@ public class VectorGuidelineRetriever implements GuidelineRetriever {
                     .toList();
         } catch (EmbeddingException e) {
             log.warn("Guideline retrieval skipped: {}", e.getMessage()); // safe to log; never the query
+            return List.of();
+        } catch (DataAccessException | TransactionException e) {
+            // type only: a database message can quote the statement and its values
+            log.warn("Guideline retrieval skipped: database error ({})", e.getClass().getSimpleName());
             return List.of();
         }
     }

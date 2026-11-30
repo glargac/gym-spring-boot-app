@@ -1,6 +1,7 @@
 package com.wellness.explain;
 
 import com.wellness.explain.ExplanationResponse.Source;
+import com.wellness.guideline.GuidelineMatch;
 import com.wellness.llm.LlmClient;
 import com.wellness.llm.LlmException;
 import com.wellness.plan.RecommendationService;
@@ -30,9 +31,11 @@ public class ExplanationService {
     private final ExplanationValidator validator;
     private final TemplateExplainer template;
     private final LlmClient llm;
+    private final GuidanceFinder guidanceFinder;
 
     public ExplanationService(AiConsentService consent, ExplanationRateLimiter limiter, RecommendationService recommendations,
-                              PromptBuilder prompts, ExplanationValidator validator, TemplateExplainer template, LlmClient llm) {
+                              PromptBuilder prompts, ExplanationValidator validator, TemplateExplainer template, LlmClient llm,
+                              GuidanceFinder guidanceFinder) {
         this.consent = consent;
         this.limiter = limiter;
         this.recommendations = recommendations;
@@ -40,6 +43,7 @@ public class ExplanationService {
         this.validator = validator;
         this.template = template;
         this.llm = llm;
+        this.guidanceFinder = guidanceFinder;
     }
 
     public ExplanationResponse explain(Long userId) {
@@ -55,13 +59,17 @@ public class ExplanationService {
         }
         limiter.acquire(userId); // only calls that really reach the provider count against the limit
 
+        // After the limiter: searching also calls the provider. Once per request, so a retry reuses it.
+        List<GuidelineMatch> guidance = guidanceFinder.find(userId, input);
+        List<String> sources = guidance.stream().map(GuidelineMatch::title).distinct().toList();
+
         String reminder = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                String answer = llm.generate(prompts.build(input, reminder)).strip();
+                String answer = llm.generate(prompts.build(input, guidance, reminder)).strip();
                 List<String> problems = validator.validate(answer, input.removedNames());
                 if (problems.isEmpty()) {
-                    return new ExplanationResponse(answer, Source.AI, llm.name(), null, ExplanationResponse.DISCLAIMER);
+                    return new ExplanationResponse(answer, Source.AI, llm.name(), null, ExplanationResponse.DISCLAIMER, sources);
                 }
                 // Log only the generic problem list, never the answer or the prompt (health-derived text).
                 log.info("AI explanation rejected on attempt {}: {}", attempt, problems);
@@ -75,6 +83,6 @@ public class ExplanationService {
     }
 
     private ExplanationResponse fallback(ExplanationInput input, String note) {
-        return new ExplanationResponse(template.explain(input), Source.TEMPLATE, null, note, ExplanationResponse.DISCLAIMER);
+        return new ExplanationResponse(template.explain(input), Source.TEMPLATE, null, note, ExplanationResponse.DISCLAIMER, List.of());
     }
 }

@@ -252,4 +252,6 @@ export interface Explanation {
   /** Why a TEMPLATE was used. Null for AI. */
   note: string | null
   disclaimer: string
+  /** Titles of the guidelines given to the model (empty for TEMPLATE). */
+  sources: string[]
 }
